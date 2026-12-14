@@ -1,0 +1,79 @@
+import { isManagerRole, requireStaff, requireStaffNotKitchen } from '@/server/auth';
+import { rpc } from '@/server/db';
+import { getOrder, getOrderRow } from '@/server/data';
+import { ApiError, json, readBody, route } from '@/server/http';
+import { orderDoc } from '@/server/mappers';
+import { checkForTable, mergeOrderItems, restoreItemTables } from '@/server/orders';
+import { queueKot } from '@/server/kot';
+import { cancellationMessages, recordCancellations } from '@/server/cancellations';
+import { broadcast, orderMessages } from '@/server/realtime';
+import { toPositiveInt } from '@/server/validate';
+
+export const GET = route(async (_req, { id }) => {
+  const ctx = await requireStaff();
+  const order = await getOrder(id, ctx.restaurantId);
+  if (!order) throw new ApiError(404, 'Order not found');
+  return json(order);
+});
+
+// Waiter edits the items of an open order — batch-aware merge (see src/server/orders.ts).
+export const PUT = route(async (req, { id }) => {
+  const ctx = await requireStaffNotKitchen();
+  const body = await readBody(req);
+
+  const row = await getOrderRow(id, ctx.restaurantId);
+  if (!row || ['completed', 'cancelled'].includes(row.status)) throw new ApiError(404, 'Order not found or already closed');
+  const order = orderDoc(row);
+
+  let removed: Awaited<ReturnType<typeof mergeOrderItems>>['removed'] = [];
+  const p: Record<string, unknown> = {
+    order_id: order._id,
+    restaurant_id: ctx.restaurantId,
+    expected_version: row.version,
+    items: null,
+  };
+
+  if (Array.isArray(body.items)) {
+    const merged = await mergeOrderItems(order, body.items, ctx.restaurantId);
+    if (merged.items.length === 0) {
+      throw new ApiError(400, 'An order needs at least one item. Cancel the order instead.');
+    }
+    if (merged.removed.length && !isManagerRole(ctx.user.role)) {
+      throw new ApiError(403, 'Only the admin or manager can cancel dishes that were sent to the kitchen.');
+    }
+    p.items = merged.items;
+    removed = merged.removed;
+    if (merged.addedNewBatch) {
+      p.batch_count = merged.nextBatch;
+      if (['served', 'ready'].includes(order.status)) p.status = 'preparing';
+    }
+    p.last_updated_by_waiter = new Date().toISOString();
+  } else if (order.items.length === 0) {
+    throw new ApiError(400, 'An order needs at least one item. Cancel the order instead.');
+  }
+
+  if (body.notes !== undefined) p.notes = String(body.notes).slice(0, 300);
+  const customerCount = toPositiveInt(body.customerCount, { min: 1, max: 100 });
+  if (customerCount) p.customer_count = customerCount;
+
+  // Merged tables: new dishes are for the table the captain is ordering from
+  const forTable = await checkForTable(ctx.restaurantId, order.tableNumber, body.forTable);
+
+  try {
+    await rpc('edit_order', { p });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.includes('ORDER_NOT_FOUND')) throw new ApiError(404, 'Order not found or already closed');
+    if (msg.includes('ORDER_CHANGED')) throw new ApiError(409, 'This order was just changed by someone else. Please reopen it and try again.');
+    throw err;
+  }
+
+  await restoreItemTables(order._id, order.items, p.batch_count ? { batch: Number(p.batch_count), forTable } : undefined);
+  const updated = (await getOrder(order._id, ctx.restaurantId))!;
+  if (p.batch_count) await queueKot(ctx.restaurantId, updated, { kind: 'additional', batch: Number(p.batch_count) });
+  if (removed.length) await queueKot(ctx.restaurantId, updated, { kind: 'cancelled', removed, by: ctx.user.name });
+  // Dishes taken off while editing are cancellations too: record them and tell the kitchen
+  await recordCancellations(ctx, order, removed, 'Removed while editing the order', false);
+  await broadcast([...orderMessages('order-updated', updated), ...(removed.length ? cancellationMessages(updated, removed, false, ctx.user.name) : [])]);
+  return json(updated);
+}, 400);

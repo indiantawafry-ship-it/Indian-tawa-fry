@@ -1,0 +1,115 @@
+/* Guest page the table QR opens (/welcome). Phone first; on a desktop it shows as a
+   phone-width card in the middle of the screen. Always the light guest look. */
+
+.gw-page {
+  --gw-cream: #fcf1de;
+  --gw-card: #fdf5e7;
+  --gw-badge: #f4e2c2;
+  --gw-gold: #b07a24;
+  --gw-gold-soft: #d9b26a;
+  --gw-ink: #1d1712;
+  --gw-muted: #6b5a45;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #efe3cc;
+  display: flex;
+  justify-content: center;
+  color: var(--gw-ink);
+  color-scheme: only light;
+}
+
+.gw-phone {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--gw-cream);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 560px) {
+  .gw-page { padding: 24px 0; }
+  .gw-phone { min-height: calc(100vh - 48px); border-radius: 28px; box-shadow: 0 20px 60px rgba(70, 45, 10, 0.18); }
+}
+
+.gw-hero { display: block; width: 100%; height: auto; aspect-ratio: 941 / 472; object-fit: cover; }
+
+.gw-leaf { position: absolute; pointer-events: none; user-select: none; }
+.gw-leaf.tl { left: 0; top: calc(var(--gw-hero-h) + 4px); width: 14%; }
+.gw-leaf.tr { right: 0; top: calc(var(--gw-hero-h) + 4px); width: 13.7%; }
+.gw-leaf.bl { left: 0; bottom: 56px; width: 9.6%; }
+.gw-leaf.br { right: 0; bottom: 56px; width: 9.6%; }
+
+.gw-welcome { text-align: center; margin-top: -10px; position: relative; z-index: 1; padding: 0 16px; }
+.gw-welcome-small { font-family: 'Inter', sans-serif; font-weight: 400; font-size: clamp(22px, 5.6vw, 27px); line-height: 1.1; letter-spacing: 0.01em; }
+.gw-welcome-big { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: clamp(46px, 12vw, 58px); line-height: 1.02; margin-top: 2px; }
+.gw-divider { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px auto; }
+.gw-divider span { height: 1.5px; width: 22%; max-width: 110px; background: linear-gradient(90deg, transparent, var(--gw-gold-soft)); }
+.gw-divider span:last-child { background: linear-gradient(90deg, var(--gw-gold-soft), transparent); }
+.gw-divider svg { flex: 0 0 auto; }
+.gw-tagline { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 500; font-size: clamp(20px, 5.2vw, 25px); color: var(--gw-ink); }
+
+.gw-links { list-style: none; margin: 18px 0 0; padding: 0 6.5%; display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 1; }
+.gw-link {
+  width: 100%;
+  display: flex; align-items: center; gap: 12px;
+  padding: 9px 14px 9px 9px;
+  min-height: 62px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fef8ec, var(--gw-card));
+  border: 1px solid rgba(217, 178, 106, 0.28);
+  box-shadow: 0 4px 10px rgba(120, 80, 20, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: var(--gw-ink); text-decoration: none; cursor: pointer;
+  font: inherit; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.gw-link:active { transform: scale(0.985); box-shadow: 0 2px 6px rgba(120, 80, 20, 0.12); }
+@media (hover: hover) { .gw-link:hover { box-shadow: 0 8px 18px rgba(120, 80, 20, 0.16); } }
+.gw-link:focus-visible { outline: 2px solid var(--gw-gold); outline-offset: 3px; }
+.gw-icon {
+  flex: 0 0 46px; width: 46px; height: 46px; border-radius: 50%;
+  background: var(--gw-badge);
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 1px 2px rgba(120, 80, 20, 0.12);
+}
+.gw-sep { flex: 0 0 1.5px; align-self: stretch; margin: 8px 0; background: var(--gw-gold-soft); border-radius: 2px; }
+.gw-label { flex: 1; min-width: 0; font-family: 'Inter', sans-serif; font-weight: 500; font-size: clamp(15px, 4.1vw, 19px); letter-spacing: 0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gw-chev { flex: 0 0 auto; color: var(--gw-gold); }
+
+.gw-footer { margin-top: auto; padding: 34px 16px 26px; display: flex; align-items: center; justify-content: center; gap: 12px; font-family: 'Inter', sans-serif; font-size: 14px; }
+.gw-footer::before, .gw-footer::after { content: ''; height: 1.5px; flex: 1; max-width: 90px; background: linear-gradient(90deg, transparent, var(--gw-gold-soft)); }
+.gw-footer::after { background: linear-gradient(90deg, var(--gw-gold-soft), transparent); }
+.gw-footer strong { color: var(--gw-gold); font-weight: 700; }
+
+/* Bottom sheet (Wi-Fi details, link not set yet) */
+.gw-sheet-backdrop { position: fixed; inset: 0; background: rgba(30, 20, 8, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
+.gw-sheet {
+  width: 100%; max-width: 480px; background: var(--gw-cream); border-radius: 22px 22px 0 0;
+  padding: 22px 20px calc(22px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.15);
+  font-family: 'Inter', sans-serif; color: var(--gw-ink);
+}
+@media (min-width: 560px) { .gw-sheet-backdrop { align-items: center; } .gw-sheet { border-radius: 22px; } }
+.gw-sheet h2 { font-family: 'Playfair Display', Georgia, serif; font-size: 22px; margin: 0 0 6px; }
+.gw-sheet p { margin: 0 0 14px; color: var(--gw-muted); font-size: 14px; line-height: 1.5; }
+.gw-soon { text-align: center; padding-top: 4px; }
+.gw-soon .gw-icon { margin: 0 auto 14px; }
+.gw-soon p { text-wrap: balance; font-size: 15px; max-width: 320px; margin: 0 auto 12px; }
+.gw-soon .gw-soon-end { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 20px; line-height: 1.3; color: var(--gw-ink); margin-bottom: 18px; }
+.gw-field { background: #fff9ef; border: 1px solid rgba(217, 178, 106, 0.45); border-radius: 14px; padding: 10px 14px; margin-bottom: 10px; }
+.gw-field small { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gw-muted); }
+.gw-field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gw-field strong { font-size: 18px; word-break: break-all; }
+.gw-btn { border: 0; border-radius: 999px; padding: 10px 16px; font: 600 14px 'Inter', sans-serif; cursor: pointer; white-space: nowrap; }
+.gw-btn.gold { background: var(--gw-gold); color: #fff; }
+.gw-btn.ghost { background: transparent; color: var(--gw-gold); border: 1.5px solid var(--gw-gold-soft); width: 100%; margin-top: 6px; padding: 12px; }
+
+/* Phones in dark mode (Samsung Internet, Chrome) must not repaint this page dark:
+   "only light" opts the whole document out of forced dark mode. */
+html:has(.gw-page),
+html:has(.gw-page) body {
+  color-scheme: only light;
+  background: #efe3cc;
+}

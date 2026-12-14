@@ -1,0 +1,361 @@
+/* =====================================================================
+   Digital Menu (the page guests open from the table QR)
+   Light, elegant cream & gold, matching the guest welcome page.
+===================================================================== */
+
+.digital-menu-root {
+  --dm-cream: #fcf1de;
+  --dm-card: #fffaf1;
+  --dm-gold: #b07a24;
+  --dm-gold-2: #c9963a;
+  --dm-gold-soft: rgba(201, 150, 58, 0.35);
+  --dm-ink: #1d1712;
+  --dm-muted: #7a6750;
+  min-height: 100vh;
+  width: 100%;
+  background: #efe3cc;
+  color: var(--dm-ink);
+  color-scheme: only light;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-x: clip; /* not "hidden": that stops the category bar from staying at the top */
+  box-sizing: border-box;
+}
+
+.digital-menu-container {
+  width: 100%;
+  max-width: 520px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 0 60px;
+  box-sizing: border-box;
+  position: relative;
+  background: var(--dm-cream);
+}
+@media (min-width: 600px) {
+  .digital-menu-root { padding: 24px 0; }
+  .digital-menu-container { min-height: calc(100vh - 48px); border-radius: 28px; box-shadow: 0 20px 60px rgba(70, 45, 10, 0.16); }
+}
+
+/* ─── HEADER ─── */
+.dm-top { position: relative; text-align: center; margin-top: -16px; padding-bottom: 14px; }
+.dm-top-photo { display: block; width: 100%; height: auto; }
+.dm-back {
+  position: absolute; left: 14px; top: 14px; width: 44px; height: 44px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #f6dc9c; background: rgba(20, 13, 7, 0.72); border: 1.5px solid #d4a24c;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); transition: transform .12s ease;
+}
+.dm-back:active { transform: scale(0.94); }
+.dm-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.dm-top-title { font-family: 'Playfair Display', Georgia, serif; font-size: clamp(36px, 10vw, 44px); font-weight: 700; line-height: 1.1; color: var(--dm-ink); margin: -6px 16px 0; position: relative; }
+.dm-top-line { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 500; font-size: 20px; color: var(--dm-muted); margin-top: 2px; }
+.dm-top-rule { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; }
+.dm-top-rule span { width: 84px; height: 1.5px; background: linear-gradient(90deg, transparent, var(--dm-gold-2)); }
+.dm-top-rule span:last-child { background: linear-gradient(90deg, var(--dm-gold-2), transparent); }
+.dm-top-rule i { width: 8px; height: 8px; transform: rotate(45deg); border: 2px solid var(--dm-gold-2); }
+@media (min-width: 600px) { .dm-top-photo { border-radius: 28px 28px 0 0; } }
+
+/* ─── TODAY'S SPECIAL (/special) ─── */
+/* One light card, like a printed "specials" card */
+.ts {
+  margin: 4px 16px 0; padding: 14px 24px; border-radius: 24px; background: #fffcf6;
+  border: 1px solid rgba(201, 150, 58, 0.5); outline: 1px solid rgba(201, 150, 58, 0.22); outline-offset: -8px;
+  box-shadow: 0 10px 28px rgba(120, 80, 20, 0.1);
+}
+.ts-dish { text-align: center; padding: 24px 0; }
+.ts-dish + .ts-dish { border-top: 1px solid rgba(201, 150, 58, 0.28); }
+.ts-name { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: clamp(23px, 6.4vw, 27px); font-weight: 700; line-height: 1.2; color: var(--dm-ink); }
+.ts-about { margin: 6px auto 0; max-width: 300px; font-size: 14.5px; line-height: 1.5; color: var(--dm-muted); }
+.ts-prices { display: flex; justify-content: center; margin-top: 12px; }
+.ts-price { padding: 0 26px; }
+.ts-price + .ts-price { border-left: 1px solid rgba(201, 150, 58, 0.4); }
+.ts-price span { display: block; font-size: 14px; font-weight: 500; color: var(--dm-muted); }
+.ts-price strong { display: block; font-size: 22px; font-weight: 700; line-height: 1.3; color: #9a6716; font-variant-numeric: tabular-nums; }
+.ts-none { text-align: center; color: var(--dm-muted); font-size: 16px; padding: 24px 0; margin: 0; }
+.ts-menu { align-self: center; margin-top: 26px; padding: 14px 30px; border-radius: 999px; border: 1.5px solid var(--dm-gold-2); color: #8f5f14; background: var(--dm-card); font-size: 16px; font-weight: 600; text-decoration: none; }
+
+.dm-cafe-name {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--dm-ink);
+  letter-spacing: 0.01em;
+  margin: 18px 0 2px;
+  line-height: 1.15;
+}
+.dm-cafe-name::after {
+  content: '';
+  display: block;
+  width: 64px;
+  height: 2px;
+  margin: 10px auto 0;
+  background: linear-gradient(90deg, transparent, var(--dm-gold-2), transparent);
+}
+
+.dm-tagline, .dm-quote { color: var(--dm-muted); }
+
+/* ─── CATEGORY PILL NAVIGATION ─── */
+.dm-category-nav-wrapper {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(252, 241, 222, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--dm-gold-soft);
+  margin-bottom: 18px;
+}
+
+.dm-category-nav {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 16px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.dm-category-nav::-webkit-scrollbar { display: none; }
+
+.dm-category-pill {
+  flex-shrink: 0;
+  padding: 8px 18px;
+  border-radius: 9999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  border: 1px solid var(--dm-gold-soft);
+  background: var(--dm-card);
+  color: var(--dm-ink);
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
+  white-space: nowrap;
+}
+.dm-category-pill:hover { border-color: var(--dm-gold-2); }
+.dm-category-pill:focus-visible { outline: 2px solid var(--dm-gold); outline-offset: 2px; }
+.dm-category-pill.active {
+  background: linear-gradient(135deg, #d4a24c 0%, #b07a24 100%);
+  color: #fff;
+  font-weight: 700;
+  border-color: var(--dm-gold);
+  box-shadow: 0 4px 12px rgba(176, 122, 36, 0.3);
+}
+
+/* ─── MENU SECTION CARDS ─── */
+.dm-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 0 14px;
+}
+
+.dm-menu-card {
+  border: 1px solid rgba(201, 150, 58, 0.28);
+  border-radius: 20px;
+  background: var(--dm-card);
+  padding: 22px 18px 14px;
+  box-shadow: 0 6px 18px rgba(120, 80, 20, 0.08);
+  position: relative;
+  overflow: hidden;
+  scroll-margin-top: 70px;
+  content-visibility: auto;
+}
+
+.dm-card-header { text-align: center; margin-bottom: 10px; }
+
+.dm-card-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dm-gold);
+  margin: 0 0 4px;
+}
+
+.dm-card-subtitle {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: 16px;
+  color: var(--dm-muted);
+  margin: 0;
+}
+
+.dm-card-divider {
+  width: 52px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--dm-gold-2), transparent);
+  margin: 12px auto 0;
+}
+
+/* ─── MENU ITEMS ─── */
+.dm-items-wrap { display: flex; flex-direction: column; }
+
+.dm-item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px 0;
+  border-bottom: 1px dashed rgba(201, 150, 58, 0.3);
+  gap: 14px;
+}
+.dm-item-row:last-child { border-bottom: none; }
+
+.dm-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Veg / non-veg mark (the Indian food symbol) */
+.dm-veg-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  background: #fff;
+  align-self: center;
+}
+.dm-veg-mark.veg { border: 1.5px solid #16a34a; }
+.dm-veg-mark.non-veg { border: 1.5px solid #dc2626; }
+.dm-veg-mark-dot { width: 6px; height: 6px; border-radius: 50%; }
+.dm-veg-mark.veg .dm-veg-mark-dot { background-color: #16a34a; }
+.dm-veg-mark.non-veg .dm-veg-mark-dot { background-color: #dc2626; }
+
+.dm-item-name {
+  font-size: 15.5px;
+  font-weight: 500;
+  color: var(--dm-ink);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.dm-item-price {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--dm-gold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ─── FOOTER ─── */
+.dm-footer {
+  text-align: center;
+  padding: 34px 16px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.dm-footer-card {
+  width: 100%; box-sizing: border-box; padding: 26px 22px 24px; border-radius: 24px; background: #fffcf6;
+  border: 1px solid rgba(201, 150, 58, 0.5); outline: 1px solid rgba(201, 150, 58, 0.22); outline-offset: -8px;
+}
+.dm-footer-thanks { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 500; font-size: 20px; color: var(--dm-muted); }
+.dm-footer-name { font-family: 'Playfair Display', Georgia, serif; font-size: 27px; font-weight: 700; line-height: 1.25; color: var(--dm-ink); }
+.dm-footer-address { max-width: 330px; margin: 8px auto 0; font-size: 14px; line-height: 1.55; color: var(--dm-muted); text-wrap: balance; }
+.dm-footer-actions { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+.dm-footer-actions a {
+  flex: 1; max-width: 160px; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: 999px; border: 1.5px solid var(--dm-gold-2); color: #8f5f14; background: #fff8ea;
+  font-size: 15px; font-weight: 600; text-decoration: none;
+}
+.dm-footer-fine { font-size: 13px; color: var(--dm-muted); line-height: 1.55; max-width: 320px; margin: 20px 0 12px; }
+.dm-footer-links { display: flex; gap: 22px; justify-content: center; margin-bottom: 16px; }
+.dm-footer-links a { padding: 8px 0; font-size: 14px; font-weight: 600; color: #8f5f14; text-decoration: underline; text-underline-offset: 4px; }
+
+.dm-footer-powered {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  justify-content: center;
+  font-size: 13.5px;
+  color: var(--dm-ink);
+}
+.dm-footer-powered strong { color: var(--dm-gold); font-weight: 700; }
+.dm-footer-powered::before, .dm-footer-powered::after {
+  content: ''; height: 1.5px; flex: 1; max-width: 70px;
+  background: linear-gradient(90deg, transparent, var(--dm-gold-2));
+}
+.dm-footer-powered::after { background: linear-gradient(90deg, var(--dm-gold-2), transparent); }
+
+/* ─── EMPTY & LOADING ─── */
+.dm-loading, .dm-empty {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--dm-muted);
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 18px;
+  font-style: italic;
+}
+
+.dm-spinner {
+  width: 32px;
+  height: 32px;
+  border: 2px solid rgba(201, 150, 58, 0.2);
+  border-top-color: var(--dm-gold);
+  border-radius: 50%;
+  animation: dm-spin 0.8s linear infinite;
+  margin: 0 auto 16px;
+}
+
+@keyframes dm-spin { to { transform: rotate(360deg); } }
+
+/* Phones in dark mode (Samsung Internet, Chrome) must not repaint this page dark:
+   "only light" opts the whole document out of forced dark mode. */
+html:has(.digital-menu-root),
+html:has(.digital-menu-root) body {
+  color-scheme: only light;
+  background: #efe3cc;
+}
+
+/* ─── Note & Terms page ─── */
+.dm-note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dm-note-list li {
+  position: relative;
+  padding: 6px 0 6px 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--dm-ink);
+  border-bottom: 1px dashed var(--dm-gold-soft);
+}
+.dm-note-list li:last-child { border-bottom: 0; }
+.dm-note-list li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 13px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dm-gold-2);
+}
+.dm-note-thoughts {
+  margin: 22px 0 0;
+  padding: 16px;
+  text-align: center;
+  border-top: 1px solid var(--dm-gold-soft);
+  border-bottom: 1px solid var(--dm-gold-soft);
+}
+.dm-note-thoughts p {
+  margin: 0 0 6px;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 17px;
+  font-style: italic;
+  color: var(--dm-ink);
+}
+.dm-note-thoughts .dm-note-thanks { font-style: normal; margin: 8px 0 0; color: var(--dm-gold); }

@@ -1,0 +1,24 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+coverage/
+
+# Local build bundles
+*.zip
+.claude/
+# KOT print program
+print-agent/config.json
+print-agent/agent.log
+print-agent/agent.old.log
+print-agent/fake-prints/
+# QA suite
+e2e/.auth/
+e2e/results/
+.env.qa.local
+playwright-report/

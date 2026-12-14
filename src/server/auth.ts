@@ -1,0 +1,100 @@
+import 'server-only';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { db } from './db';
+import { ApiError } from './http';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+// Sent with 401/403 when the staff login itself is no longer valid (expired, deactivated...)
+export const SESSION_INVALID = 'SESSION_INVALID';
+
+export type StaffRow = { id: string; restaurant_id: string; name: string; email: string; role: 'admin' | 'manager' | 'waiter' | 'kitchen'; active: boolean };
+export type RestaurantRow = Record<string, any> & { id: string; name: string; gst_rate: number | string; active: boolean };
+
+export type StaffContext = { kind: 'staff'; user: StaffRow; restaurant: RestaurantRow; restaurantId: string };
+
+type StaffLookup =
+  | { ok: true; ctx: StaffContext }
+  | { ok: false; reason: 'none' | 'invalid' | 'deactivated' | 'restaurant-inactive' };
+
+// Resolves the Supabase session cookie into the staff profile and restaurant.
+export async function lookupStaff(): Promise<StaffLookup> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (error || !userId) return { ok: false, reason: 'none' };
+
+  const { data: staff } = await db()
+    .from('staff')
+    .select('*, restaurants(*)')
+    .eq('id', userId)
+    .maybeSingle();
+  // A login whose role no longer exists (e.g. the old queue manager) cannot use the POS
+  if (!staff || !['admin', 'manager', 'waiter', 'kitchen'].includes(staff.role)) return { ok: false, reason: 'invalid' };
+  if (!staff.active) return { ok: false, reason: 'deactivated' };
+  const restaurant = (staff as any).restaurants as RestaurantRow | null;
+  if (!restaurant || !restaurant.active) return { ok: false, reason: 'restaurant-inactive' };
+
+  const user = { ...(staff as any) };
+  delete user.restaurants;
+  return { ok: true, ctx: { kind: 'staff', user, restaurant, restaurantId: restaurant.id } };
+}
+
+// middleware/auth.js `auth`: a valid, active staff login is required.
+export async function requireStaff(): Promise<StaffContext> {
+  const res = await lookupStaff();
+  if (res.ok) return res.ctx;
+  switch (res.reason) {
+    case 'none': throw new ApiError(401, 'No token provided', SESSION_INVALID);
+    case 'invalid': throw new ApiError(401, 'Invalid token', SESSION_INVALID);
+    case 'deactivated': throw new ApiError(403, 'Account is deactivated', SESSION_INVALID);
+    default: throw new ApiError(403, 'This restaurant account is inactive. Please contact support.', SESSION_INVALID);
+  }
+}
+
+export function assertAdmin(ctx: StaffContext) {
+  if (ctx.user.role !== 'admin') throw new ApiError(403, 'Admin access required');
+}
+
+// Admin or manager: everything except Staff and Settings, which stay admin-only.
+export const MANAGER_ROLES = ['admin', 'manager'];
+export const isManagerRole = (role: string) => MANAGER_ROLES.includes(role);
+
+export function assertManager(ctx: StaffContext) {
+  if (!isManagerRole(ctx.user.role)) throw new ApiError(403, 'Manager access required');
+}
+
+// "Waiter-level" actions (orders, tables). The kitchen has its own screen and may not do these.
+export function assertNotKitchen(ctx: StaffContext) {
+  if (ctx.user.role === 'kitchen') throw new ApiError(403, 'Not authorized');
+}
+
+export async function requireAdmin(): Promise<StaffContext> {
+  const ctx = await requireStaff();
+  assertAdmin(ctx);
+  return ctx;
+}
+
+// For everything the manager may also do (billing, menu, tables, orders, customers...)
+export async function requireManager(): Promise<StaffContext> {
+  const ctx = await requireStaff();
+  assertManager(ctx);
+  return ctx;
+}
+
+export async function requireStaffNotKitchen(): Promise<StaffContext> {
+  const ctx = await requireStaff();
+  assertNotKitchen(ctx);
+  return ctx;
+}
+
+export async function activeRestaurant(): Promise<RestaurantRow | null> {
+  const { data } = await db().from('restaurants').select('*').eq('active', true).order('created_at').limit(1).maybeSingle();
+  return (data as RestaurantRow) || null;
+}
+
+// middleware/auth.js `optionalAuth`: staff if signed in, otherwise the single active restaurant.
+export async function optionalStaff(): Promise<{ staff: StaffContext | null; restaurant: RestaurantRow | null }> {
+  const res = await lookupStaff();
+  if (res.ok) return { staff: res.ctx, restaurant: res.ctx.restaurant };
+  return { staff: null, restaurant: await activeRestaurant() };
+}

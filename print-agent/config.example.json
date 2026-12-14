@@ -1,0 +1,9 @@
+{
+  "posUrl": "https://your-pos-site.com",
+  "printKey": "dkp_paste_the_print_key_from_POS_Settings_here",
+  "pollSeconds": 2,
+  "mode": "printer",
+  "printerIp": "",
+  "printerPort": 9100,
+  "beep": false
+}

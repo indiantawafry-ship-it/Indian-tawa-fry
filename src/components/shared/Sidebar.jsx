@@ -1,0 +1,111 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from '@/lib/router';
+import { useAuth } from '../../context/AuthContext';
+import toast from 'react-hot-toast';
+import { BellRingIcon, ChartColumnIcon, ChefHatIcon, CircleCheckIcon, ClipboardListIcon, ConciergeBellIcon, CreditCardIcon, LayoutDashboardIcon, LayoutGridIcon, LogOutIcon, MenuIcon, SettingsIcon, ShoppingBagIcon, UserCogIcon, UtensilsCrossedIcon } from 'lucide-react';
+
+const ico = { size: 18, strokeWidth: 1.9 };
+
+function NavItem({ icon, label, path, navigate, location, onNavigate }) {
+  const active = location.pathname === path || location.pathname.startsWith(path + '/');
+  return (
+    <button className={`nav-item ${active ? 'active' : ''}`} onClick={() => { navigate(path); onNavigate?.(); }}>
+      <span className="icon">{icon}</span>
+      {label}
+    </button>
+  );
+}
+
+export default function Sidebar({ role }) {
+  const { user, restaurant, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const nav = (path) => navigate(path);
+  const [open, setOpen] = useState(false);
+
+  // Close the mobile drawer whenever the route changes
+  useEffect(() => { setOpen(false); }, [location.pathname]);
+
+  const adminLinks = [
+    { icon: <LayoutDashboardIcon {...ico} />, label: 'Dashboard', path: '/admin/dashboard' },
+    { icon: <LayoutGridIcon {...ico} />, label: 'Tables', path: '/admin/tables' },
+    { icon: <ShoppingBagIcon {...ico} />, label: 'Takeaway', path: '/admin/takeaway' },
+    { icon: <UtensilsCrossedIcon {...ico} />, label: 'Menu', path: '/admin/menu' },
+    { icon: <ClipboardListIcon {...ico} />, label: 'Orders', path: '/admin/orders' },
+    { icon: <CreditCardIcon {...ico} />, label: 'Billing', path: '/admin/billing' },
+    { icon: <ChartColumnIcon {...ico} />, label: 'Reports', path: '/admin/reports' },
+    { icon: <UserCogIcon {...ico} />, label: 'Staff', path: '/admin/staff' },
+    { icon: <SettingsIcon {...ico} />, label: 'Settings', path: '/admin/settings' },
+  ];
+
+  // The manager has everything the admin has except Staff, Settings and Reports
+  const managerLinks = adminLinks.filter(l => !['/admin/staff', '/admin/settings', '/admin/reports'].includes(l.path));
+
+  const waiterLinks = [
+    { icon: <LayoutGridIcon {...ico} />, label: 'Tables', path: '/waiter/tables' },
+    { icon: <ClipboardListIcon {...ico} />, label: 'My Orders', path: '/waiter/orders' },
+  ];
+
+  const kitchenLinks = [
+    { icon: <BellRingIcon {...ico} />, label: 'Live Orders', path: '/kitchen/orders' },
+    { icon: <CircleCheckIcon {...ico} />, label: 'Completed', path: '/kitchen/completed' },
+  ];
+
+  const links = role === 'admin' ? adminLinks : role === 'manager' ? managerLinks : role === 'waiter' ? waiterLinks : kitchenLinks;
+
+  const handleLogout = () => {
+    logout();
+    toast.success('Logged out successfully');
+    navigate('/login');
+  };
+
+  return (
+    <>
+      {/* Mobile top bar with hamburger — only visible on small screens */}
+      <div className="mobile-topbar">
+        <button className="hamburger-btn" onClick={() => setOpen(o => !o)} aria-label="Toggle menu">
+          <MenuIcon size={22} />
+        </button>
+        <span className="mobile-topbar-title">{restaurant?.name || 'SRMS'}</span>
+      </div>
+
+      {open && <div className="sidebar-backdrop" onClick={() => setOpen(false)} />}
+
+      <div className={`sidebar ${open ? 'open' : ''}`}>
+        <div className="sidebar-logo" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ minWidth: 0 }}>
+            <h2>{restaurant?.name || 'SRMS'}</h2>
+            <p>Restaurant Management</p>
+          </div>
+        </div>
+        <nav className="sidebar-nav">
+          <div className="nav-section-label">{role === 'kitchen' ? 'Kitchen Panel' : role === 'waiter' ? 'Captain Panel' : role === 'manager' ? 'Manager Panel' : 'Admin Panel'}</div>
+          {links.map(l => (
+            <NavItem key={l.path} {...l} navigate={nav} location={location} onNavigate={() => setOpen(false)} />
+          ))}
+          {(role === 'admin' || role === 'manager') && (
+            <>
+              <div className="nav-section-label" style={{ marginTop: 8 }}>Quick Access</div>
+              <NavItem icon={<ConciergeBellIcon {...ico} />} label="Captain View" path="/waiter/tables" navigate={nav} location={location} onNavigate={() => setOpen(false)} />
+              <NavItem icon={<ChefHatIcon {...ico} />} label="Kitchen View" path="/kitchen/orders" navigate={nav} location={location} onNavigate={() => setOpen(false)} />
+            </>
+          )}
+        </nav>
+        <div className="sidebar-footer">
+          <div className="user-info">
+            <div className="user-avatar">{user?.name?.charAt(0).toUpperCase()}</div>
+            <div>
+              <div className="user-name">{user?.name}</div>
+              <div className="user-role">{user?.role === 'waiter' ? 'captain' : user?.role}</div>
+            </div>
+          </div>
+          <button className="logout-btn" onClick={handleLogout}>
+            <LogOutIcon size={16} /> Logout
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

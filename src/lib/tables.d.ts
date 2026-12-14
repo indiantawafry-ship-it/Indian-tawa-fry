@@ -1,0 +1,6 @@
+export const TABLE_SECTIONS: { value: 'dastarkhan' | 'upper' | 'lower'; label: string }[];
+export const DEFAULT_SECTION: 'dastarkhan';
+export function isSection(value: unknown): boolean;
+export function sectionLabel(section: string | null | undefined): string;
+export function tableLabel(n: number | string | null | undefined): string;
+export function parseTableNumber(input: unknown): number | null;
