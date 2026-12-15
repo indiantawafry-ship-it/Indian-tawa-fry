@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import DigitalMenuQRModal from '../../components/shared/DigitalMenuQRModal';
 import { useAuth } from '../../context/AuthContext';
 import { UtensilsCrossedIcon, XIcon } from 'lucide-react';
 import Loader, { SkeletonCards } from '../../components/shared/Loader';
@@ -56,7 +55,6 @@ export default function Menu() {
   const [categories, setCategories] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
-  const [showMenuQRModal, setShowMenuQRModal] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [editId, setEditId] = useState(null);
   const [activeCategory, setActiveCategory] = useState('All');
@@ -225,18 +223,11 @@ export default function Menu() {
         <div>
           <h1>Menu Management</h1>
           <p style={{ color: '#64748B', fontSize: '0.88rem', margin: '4px 0 0' }}>
-            Add, update dishes and manage categories for your digital QR and POS menu
+            Add, update dishes and manage categories for your POS menu
           </p>
         </div>
 
         <div className="page-actions" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button
-            className="btn btn-secondary"
-            onClick={() => setShowMenuQRModal(true)}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}
-          >
-            Digital Menu QR
-          </button>
           <button
             className="btn btn-secondary"
             onClick={() => setShowCategoryModal(true)}
@@ -653,12 +644,6 @@ export default function Menu() {
         </div>
       )}
 
-      {showMenuQRModal && (
-        <DigitalMenuQRModal
-          restaurantName={restaurant?.name || "Restaurant"}
-          onClose={() => setShowMenuQRModal(false)}
-        />
-      )}
     </div>
   );
 }

@@ -92,15 +92,13 @@ test('print program endpoints need the print key, not a staff login', async () =
   }
 });
 
-test('public endpoints work signed out and leak nothing private', async () => {
+test('no public menu: signed-out visitors get nothing', async () => {
   const ctx = await api(null);
-  const pub = await (await ctx.get('/api/restaurant/public')).json();
-  expect(Object.keys(pub).sort()).toEqual(['gstRate', 'googleReviewUrl', 'instagramUrl', 'name', 'whatsappNumber', 'wifiName', 'wifiPassword'].sort());
-  const menu = await (await ctx.get('/api/menu')).json();
-  expect(menu.length).toBeGreaterThan(100);
-  expect(menu.every((m: { available: boolean }) => m.available !== false)).toBe(true); // switched-off dishes hidden from guests
+  expect((await ctx.get('/api/restaurant/public')).status()).toBe(404);
+  expect((await ctx.get('/api/menu')).status()).toBe(401);
+  expect((await ctx.get('/api/categories')).status()).toBe(401);
   const topics = await (await ctx.get('/api/realtime/topics')).json();
-  expect(topics.topics.every((t: string) => t.startsWith('public-'))).toBe(true);    // no staff channel for guests
+  expect(topics.topics).toEqual([]);
   await ctx.dispose();
 });
 

@@ -78,7 +78,7 @@ async function save(wb, fileName) {
 async function newWorkbook() {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'SRMS';
+  wb.creator = 'Indian Tawa Fry POS';
   wb.created = new Date();
   return wb;
 }

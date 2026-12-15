@@ -25,8 +25,6 @@ test('categories + dishes CRUD (manager); guests never see a switched-off dish',
   const dish = await dr.json();
   expect((await manager.post('/api/menu', { data: { name: dishName, category: catName, price: 1 } })).status()).toBe(400); // duplicate
   expect((await manager.post('/api/menu', { data: { name: 'x', category: catName, price: -5 } })).status()).toBe(400);    // bad price
-  const guestMenu = await (await (await api(null)).get('/api/menu')).json();
-  expect(guestMenu.some((m: { name: string }) => m.name === dishName)).toBe(false);
 
   await ok(await manager.put(`/api/menu/${dish._id}`, { data: { price: 150, isVeg: false } }));
   const all = await (await manager.get('/api/menu')).json();

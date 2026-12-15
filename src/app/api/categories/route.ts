@@ -1,18 +1,16 @@
-import { optionalStaff, requireManager } from '@/server/auth';
+import { requireManager, requireStaff } from '@/server/auth';
 import { db, must, rpc } from '@/server/db';
 import { ApiError, json, readBody, route } from '@/server/http';
 import { categoryDoc } from '@/server/mappers';
 import { broadcast, publicMessage } from '@/server/realtime';
 import { escapeLike } from '@/server/validate';
 
-// All categories (public for customers and staff); the defaults are created on first use.
+// All categories (staff only); the defaults are created on first use.
 export const GET = route(async () => {
-  const { restaurant } = await optionalStaff();
-  const restaurantId = restaurant?.id || null;
+  const ctx = await requireStaff();
+  const restaurantId = ctx.restaurantId;
   await rpc('get_or_create_default_categories', { p_restaurant_id: restaurantId });
-  let q = db().from('categories').select('*');
-  q = restaurantId ? q.eq('restaurant_id', restaurantId) : q;
-  const rows = must(await q.order('sort_order').order('name'));
+  const rows = must(await db().from('categories').select('*').eq('restaurant_id', restaurantId).order('sort_order').order('name'));
   return json(rows.map(categoryDoc));
 });
 

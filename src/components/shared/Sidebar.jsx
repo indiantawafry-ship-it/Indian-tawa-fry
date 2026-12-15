@@ -68,7 +68,7 @@ export default function Sidebar({ role }) {
         <button className="hamburger-btn" onClick={() => setOpen(o => !o)} aria-label="Toggle menu">
           <MenuIcon size={22} />
         </button>
-        <span className="mobile-topbar-title">{restaurant?.name || 'SRMS'}</span>
+        <span className="mobile-topbar-title">{restaurant?.name || 'Indian Tawa Fry'}</span>
       </div>
 
       {open && <div className="sidebar-backdrop" onClick={() => setOpen(false)} />}
@@ -76,7 +76,7 @@ export default function Sidebar({ role }) {
       <div className={`sidebar ${open ? 'open' : ''}`}>
         <div className="sidebar-logo" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ minWidth: 0 }}>
-            <h2>{restaurant?.name || 'SRMS'}</h2>
+            <h2>{restaurant?.name || 'Indian Tawa Fry'}</h2>
             <p>Restaurant Management</p>
           </div>
         </div>

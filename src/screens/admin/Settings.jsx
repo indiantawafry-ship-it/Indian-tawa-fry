@@ -17,12 +17,6 @@ const FIELDS = [
   { key: 'gstRate', label: 'GST Rate (%)', type: 'number', hint: 'Usually 5% for restaurants. Split equally into CGST + SGST on the bill.' },
   { key: 'fssaiNumber', label: 'FSSAI Licence No.', placeholder: 'Optional' },
   { key: 'receiptFooter', label: 'Bill Footer Message', placeholder: 'Thank you for dining with us!' },
-  // Guest page the table QR opens
-  { section: 'Guest Page (Table QR)', key: 'wifiName', label: 'Wi-Fi Name', placeholder: 'e.g. Restaurant_Guest', hint: 'Leave empty to show guests "Free Wi-Fi Coming Soon".' },
-  { key: 'wifiPassword', label: 'Wi-Fi Password', placeholder: 'Shown to guests who tap Connect to Wi-Fi' },
-  { key: 'instagramUrl', label: 'Instagram', placeholder: 'https://instagram.com/yourrestaurant or @yourrestaurant' },
-  { key: 'whatsappNumber', label: 'WhatsApp Number', placeholder: 'e.g. 9876543210', hint: '10-digit Indian number or with country code.' },
-  { key: 'googleReviewUrl', label: 'Google Review Link', placeholder: 'https://g.page/r/…/review', hint: 'Google Business Profile → Ask for reviews → copy the link.' }
 ];
 
 export default function Settings() {

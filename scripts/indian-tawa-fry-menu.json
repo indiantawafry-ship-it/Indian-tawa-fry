@@ -1627,6 +1627,66 @@
      }
     ]
    ]
+  },
+  {
+   "name": "Beverages",
+   "icon": "🥤",
+   "items": [
+    [
+     "Water",
+     20,
+     "",
+     {
+      "veg": true
+     }
+    ],
+    [
+     "Soft Drink",
+     20,
+     "",
+     {
+      "veg": true
+     }
+    ]
+   ]
+  },
+  {
+   "name": "Ice Cream",
+   "icon": "🍨",
+   "items": [
+    [
+     "Kaju Katri",
+     40,
+     "",
+     {
+      "veg": true
+     }
+    ],
+    [
+     "Roll Cut",
+     30,
+     "",
+     {
+      "veg": true
+     }
+    ],
+    [
+     "Choco Chips",
+     20,
+     "",
+     {
+      "veg": true
+     }
+    ],
+    [
+     "Choco Cones",
+     25,
+     "",
+     {
+      "veg": true
+     }
+    ]
+   ]
   }
  ]
 }

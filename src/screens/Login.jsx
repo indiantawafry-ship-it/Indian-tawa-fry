@@ -32,8 +32,8 @@ export default function Login() {
     <div className="login-page">
       <div className="login-card">
         <div className="login-logo">
-          <h1>SRMS</h1>
-          <p>Smart Restaurant Management System</p>
+          <h1>Indian Tawa Fry</h1>
+          <p>Restaurant POS</p>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="form-group">
@@ -50,6 +50,9 @@ export default function Login() {
             {loading ? 'Logging in...' : 'Login'}
           </button>
         </form>
+      </div>
+      <div className="login-powered-by">
+        Powered by <a href="https://www.noortechnolab.online/" target="_blank" rel="noopener noreferrer">Noor Techno Lab</a>
       </div>
     </div>
   );

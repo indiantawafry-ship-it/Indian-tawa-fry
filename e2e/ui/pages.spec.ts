@@ -7,9 +7,6 @@ import { authFile, type Role } from '../qa';
 
 const PAGES: { role: Role | null; path: string; expect: RegExp }[] = [
   { role: null, path: '/login', expect: /Login/i },
-  { role: null, path: '/welcome', expect: /Welcome/ },
-  { role: null, path: '/menu', expect: /Our Menu/ },
-  { role: null, path: '/privacy', expect: /Privacy Policy/ },
   { role: 'admin', path: '/admin/dashboard', expect: /Dashboard/ },
   { role: 'admin', path: '/admin/tables', expect: /Table Management/ },
   { role: 'admin', path: '/admin/takeaway', expect: /Takeaway/i },

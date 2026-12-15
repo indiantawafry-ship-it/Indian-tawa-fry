@@ -2,14 +2,13 @@ import type { Metadata, Viewport } from 'next';
 import Providers from './providers';
 import { currentSession } from '@/server/pageAuth';
 import '@/styles/index.css';
-import '@/styles/digital-menu.css';
 
 // Every page depends on the signed-in session
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'SRMS - Smart Restaurant Management',
-  description: 'Smart Restaurant Management System',
+  title: 'Indian Tawa Fry POS',
+  description: 'Indian Tawa Fry restaurant POS',
   // Restaurant logo for browser tabs and Google search (Google needs a square icon in multiples of 48px).
   icons: {
     icon: [
