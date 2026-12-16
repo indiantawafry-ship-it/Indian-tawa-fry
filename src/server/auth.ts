@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { db } from './db';
 import { ApiError } from './http';
@@ -16,28 +17,52 @@ type StaffLookup =
   | { ok: true; ctx: StaffContext }
   | { ok: false; reason: 'none' | 'invalid' | 'deactivated' | 'restaurant-inactive' };
 
+// Speed: the staff profile + restaurant is kept for a few seconds per server instance, so a
+// screen that loads 4 things at once (and a burst of sidebar clicks) asks the database once,
+// not every time. Short on purpose: a deactivated account or changed role applies within
+// STAFF_TTL_MS everywhere, and at once on the instance that made the change (forgetStaff).
+const STAFF_TTL_MS = 10_000;
+const staffCache = new Map<string, { at: number; row: any }>();
+
+export function forgetStaff(userId?: string) {
+  if (userId) staffCache.delete(userId);
+  else staffCache.clear();
+}
+
+async function staffRow(userId: string) {
+  const hit = staffCache.get(userId);
+  if (hit && Date.now() - hit.at < STAFF_TTL_MS) return hit.row;
+  const { data } = await db()
+    .from('staff')
+    .select('*, restaurants(*)')
+    .eq('id', userId)
+    .maybeSingle();
+  if (staffCache.size > 500) staffCache.clear();
+  if (data) staffCache.set(userId, { at: Date.now(), row: data });
+  return data;
+}
+
 // Resolves the Supabase session cookie into the staff profile and restaurant.
-export async function lookupStaff(): Promise<StaffLookup> {
+// cache(): within one page render (root layout + section layout) it runs once.
+export const lookupStaff = cache(async function lookupStaff(): Promise<StaffLookup> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
   if (error || !userId) return { ok: false, reason: 'none' };
 
-  const { data: staff } = await db()
-    .from('staff')
-    .select('*, restaurants(*)')
-    .eq('id', userId)
-    .maybeSingle();
+  const staff = await staffRow(userId);
   // A login whose role no longer exists (e.g. the old queue manager) cannot use the POS
   if (!staff || !['admin', 'manager', 'waiter', 'kitchen'].includes(staff.role)) return { ok: false, reason: 'invalid' };
   if (!staff.active) return { ok: false, reason: 'deactivated' };
-  const restaurant = (staff as any).restaurants as RestaurantRow | null;
-  if (!restaurant || !restaurant.active) return { ok: false, reason: 'restaurant-inactive' };
+  const cached = (staff as any).restaurants as RestaurantRow | null;
+  if (!cached || !cached.active) return { ok: false, reason: 'restaurant-inactive' };
 
+  // Copies, so no caller can change the cached row
+  const restaurant = { ...cached } as RestaurantRow;
   const user = { ...(staff as any) };
   delete user.restaurants;
   return { ok: true, ctx: { kind: 'staff', user, restaurant, restaurantId: restaurant.id } };
-}
+});
 
 // middleware/auth.js `auth`: a valid, active staff login is required.
 export async function requireStaff(): Promise<StaffContext> {

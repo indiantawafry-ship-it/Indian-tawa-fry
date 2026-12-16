@@ -1,4 +1,4 @@
-import { requireAdmin, requireStaff } from '@/server/auth';
+import { forgetStaff, requireAdmin, requireStaff } from '@/server/auth';
 import { db, must } from '@/server/db';
 import { ApiError, json, readBody, route } from '@/server/http';
 import { restaurantInfo } from '@/server/mappers';
@@ -61,5 +61,6 @@ export const PUT = route(async (req) => {
   const row = Object.keys(update).length
     ? must(await db().from('restaurants').update(update).eq('id', r.id).select('*').single())
     : r;
+  forgetStaff(); // every login's cached restaurant details (GST rate, address...) are now old
   return json(restaurantInfo(row));
 }, 400);

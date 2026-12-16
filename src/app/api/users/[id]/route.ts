@@ -1,4 +1,4 @@
-import { requireAdmin } from '@/server/auth';
+import { forgetStaff, requireAdmin } from '@/server/auth';
 import { db, must } from '@/server/db';
 import { ApiError, isUuid, json, readBody, route } from '@/server/http';
 import { staffDoc } from '@/server/mappers';
@@ -62,6 +62,7 @@ export const PUT = route(async (req, { id }) => {
   const row = Object.keys(updates).length
     ? must(await db().from('staff').update(updates).eq('id', id).eq('restaurant_id', ctx.restaurantId).select('*').single())
     : target;
+  forgetStaff(id);
   return json(staffDoc(row));
 }, 400);
 
@@ -76,5 +77,6 @@ export const DELETE = route(async (_req, { id }) => {
       if (error) throw new ApiError(500, error.message);
     }
   }
+  forgetStaff(id);
   return json({ message: 'User deleted' });
 });

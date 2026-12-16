@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from '@/lib/router';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import { POWERED_BY } from '@/lib/brand';
@@ -62,6 +63,15 @@ export default function Sidebar({ role, drawer = false, open: openProp, onOpenCh
   ];
 
   const links = role === 'admin' ? adminLinks : role === 'manager' ? managerLinks : role === 'waiter' ? waiterLinks : kitchenLinks;
+
+  // Get every menu screen ready in the background, so a click switches at once
+  const router = useRouter();
+  const prefetchKey = links.map(l => l.path).join('|');
+  useEffect(() => {
+    const paths = [...prefetchKey.split('|'), ...(role === 'admin' || role === 'manager' ? ['/waiter/tables', '/kitchen/orders'] : [])];
+    const t = setTimeout(() => paths.forEach(p => router.prefetch(p)), 300);
+    return () => clearTimeout(t);
+  }, [prefetchKey, role, router]);
 
   const handleLogout = () => {
     logout();
