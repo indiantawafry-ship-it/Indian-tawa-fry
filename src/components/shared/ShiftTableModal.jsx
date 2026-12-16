@@ -37,7 +37,7 @@ function TablePicker({ list, value, onPick, busy, sub, empty }) {
   ));
 }
 
-// Guests who already ordered move to another, free table. The same order moves: no new KOT.
+// Guests who already ordered move to another, free table. The same order moves to the new table.
 export default function ShiftTableModal({ tables, onClose, onDone }) {
   const [from, setFrom] = useState(null);
   const [to, setTo] = useState(null);

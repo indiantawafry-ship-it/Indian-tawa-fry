@@ -7,7 +7,7 @@ import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
 
 // Update order status (kitchen / waiter / manager / admin): preparing, ready, served...
 // Billing is the only way to complete an order, and cancelling goes through
-// POST /api/orders/:id/cancel (admin / manager only, records the reason, prints a CANCELLED KOT).
+// POST /api/orders/:id/cancel (admin / manager only, records the reason).
 export const PUT = route(async (req, { id }) => {
   const ctx = await requireStaff();
   const { status } = await readBody(req);

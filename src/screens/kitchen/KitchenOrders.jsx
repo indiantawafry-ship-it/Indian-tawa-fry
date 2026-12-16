@@ -150,7 +150,6 @@ export default function KitchenOrders() {
   const [rawOrders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('new');
-  const [kitchenMode, setKitchenMode] = useState('');
   const [fresh, setFresh] = useState({});
   const [busy, setBusy] = useState({});
   const socket = useSocket();
@@ -163,14 +162,6 @@ export default function KitchenOrders() {
     freshTimers.current[id] = setTimeout(() => setFresh(f => { const n = { ...f }; delete n[id]; return n; }), FRESH_MS);
   };
   useEffect(() => () => Object.values(freshTimers.current).forEach(clearTimeout), []);
-
-  // Settings -> Kitchen Mode: in Thermal Printer mode this screen is optional
-  useEffect(() => {
-    const check = () => axios.get('/api/kitchen-mode').then(r => setKitchenMode(r.data.mode)).catch(() => {});
-    check();
-    const t = setInterval(check, 60000);
-    return () => clearInterval(t);
-  }, []);
 
   const load = async () => {
     try {
@@ -192,7 +183,7 @@ export default function KitchenOrders() {
       if (order.status === 'awaiting') return;
       setOrders(prev => [order, ...prev.filter(o => o._id !== order._id)]);
       markFresh(order._id);
-      toast.success(`New KOT · ${order.orderType === 'takeaway' ? 'Parcel' : `T${tableLabel(order.tableNumber)}`} · #${order.orderNumber}`, { duration: 6000 });
+      toast.success(`New order · ${order.orderType === 'takeaway' ? 'Parcel' : `T${tableLabel(order.tableNumber)}`} · #${order.orderNumber}`, { duration: 6000 });
     });
 
     socket.on('order-updated', (updated) => {
@@ -316,17 +307,13 @@ export default function KitchenOrders() {
         </button>
       </div>
 
-      {kitchenMode === 'printer' && (
-        <div role="status" className="kds-banner">KOTs are printing on the kitchen printer. This screen still shows every order.</div>
-      )}
-
       {loading ? (
         <Loader label="Loading orders…" />
       ) : shown.length === 0 ? (
         <div className="kds-empty">
           <CircleCheckIcon size={72} strokeWidth={1.4} />
           <h2>{orders.length === 0 ? 'No orders right now' : `Nothing in ${TABS.find(t => t.key === tab).label}`}</h2>
-          <p>New KOTs from the captains appear here at the top.</p>
+          <p>New orders from the captains appear here at the top.</p>
         </div>
       ) : (
         <div className="kds-grid">

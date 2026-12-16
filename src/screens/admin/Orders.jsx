@@ -46,31 +46,20 @@ export default function Orders() {
       setLoading(false);
     }
     setOrders(res.data);
-    // keep the open order panel in step (KOT status, items)
+    // keep the open order panel in step (items)
     setSelected(prev => (prev ? res.data.find(o => o._id === prev._id) || prev : prev));
   };
 
   useEffect(() => { load(); }, [filter]);
 
-  // KOT printed / waiting comes back from the print program: refresh the list
+  // The kitchen ticked a dish Ready, or guests moved table: refresh the list
   useEffect(() => {
     if (!socket) return;
-    const onKot = () => load();
-    socket.on('kot-updated', onKot);
-    socket.on('items-ready', onKot); // the kitchen ticked a dish Ready
-    socket.on('table-shifted', onKot);
-    return () => { socket.off('kot-updated', onKot); socket.off('items-ready', onKot); socket.off('table-shifted', onKot); };
+    const refresh = () => load();
+    socket.on('items-ready', refresh);
+    socket.on('table-shifted', refresh);
+    return () => { socket.off('items-ready', refresh); socket.off('table-shifted', refresh); };
   }, [socket, filter]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const reprintKot = async (order) => {
-    try {
-      const res = await axios.post(`/api/orders/${order._id}/kot`);
-      toast.success(res.data.message);
-      setTimeout(load, 3000);
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not reprint the KOT');
-    }
-  };
 
   // Cancelled dishes of the open order (what, how many, why, who)
   useEffect(() => {
@@ -249,12 +238,6 @@ export default function Orders() {
                               Bill
                             </button>
                           )}
-                          {o.kot && (
-                            <span className={`badge ${o.kot.status === 'printed' ? 'badge-green' : 'badge-yellow'}`}
-                              title={o.kot.status === 'printed' ? 'KOT printed in the kitchen' : (o.kot.lastError || 'KOT waiting for the printer')}>
-                              {o.kot.status === 'printed' ? 'KOT ✓' : 'KOT waiting…'}
-                            </span>
-                          )}
                           <button className="btn btn-sm btn-danger" title="Cancel the whole order" onClick={() => setCancelTarget({ order: o, wholeOrder: true })}><XIcon size={16} /></button>
                         </div>
                       )}
@@ -330,18 +313,6 @@ export default function Orders() {
                   ))}
                 </div>
               )}
-              <div style={{ background: '#F7FAFC', border: '1px solid #E2E8F0', borderRadius: 8, padding: '8px 12px', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
-                <span>
-                  <strong>Kitchen KOT: </strong>
-                  {!selected.kot ? <span className="text-muted">not printed</span>
-                    : selected.kot.status === 'printed'
-                      ? <span style={{ color: '#276749', fontWeight: 600 }}>printed{selected.kot.printedAt ? ` ${new Date(selected.kot.printedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''} ✓</span>
-                      : <span style={{ color: '#B7791F', fontWeight: 600 }}>waiting{selected.kot.lastError ? ` · ${selected.kot.lastError}` : '…'}</span>}
-                </span>
-                {selected.items.length > 0 && (
-                  <button className="btn btn-ghost btn-sm" onClick={() => reprintKot(selected)}>Reprint KOT</button>
-                )}
-              </div>
               <hr style={{ margin: '14px 0', borderColor: '#E2E8F0' }} />
               <div className="flex-between font-bold" style={{ marginBottom: 16 }}>
                 <span>Total</span><span style={{ color: '#FF6B35', fontSize: '1.1rem' }}>₹{selected.totalAmount}</span>

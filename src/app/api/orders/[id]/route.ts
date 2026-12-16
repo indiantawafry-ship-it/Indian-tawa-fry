@@ -4,7 +4,6 @@ import { getOrder, getOrderRow } from '@/server/data';
 import { ApiError, json, readBody, route } from '@/server/http';
 import { orderDoc } from '@/server/mappers';
 import { checkForTable, mergeOrderItems, restoreItemTables } from '@/server/orders';
-import { queueKot } from '@/server/kot';
 import { cancellationMessages, recordCancellations } from '@/server/cancellations';
 import { broadcast, orderMessages } from '@/server/realtime';
 import { toPositiveInt } from '@/server/validate';
@@ -77,8 +76,6 @@ export const PUT = route(async (req, { id }) => {
     await db().from('order_items').update({ started: true }).eq('order_id', order._id).in('id', startedIds);
   }
   const updated = (await getOrder(order._id, ctx.restaurantId))!;
-  if (p.batch_count) await queueKot(ctx.restaurantId, updated, { kind: 'additional', batch: Number(p.batch_count) });
-  if (removed.length) await queueKot(ctx.restaurantId, updated, { kind: 'cancelled', removed, by: ctx.user.name });
   // Dishes taken off while editing are cancellations too: record them and tell the kitchen
   await recordCancellations(ctx, order, removed, 'Removed while editing the order', false);
   await broadcast([...orderMessages('order-updated', updated), ...(removed.length ? cancellationMessages(updated, removed, false, ctx.user.name) : [])]);

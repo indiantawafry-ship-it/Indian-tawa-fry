@@ -7,7 +7,6 @@ import { checkForTable, joinedTablesByMain, priceItems, resolveOrderTable, resto
 import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
 import { toPositiveInt } from '@/server/validate';
 import { tableLabel } from '@/lib/tables';
-import { kotStateByOrder, queueKot } from '@/server/kot';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 // List orders (staff only)
@@ -30,11 +29,9 @@ export const GET = route(async (req) => {
   const rows = must(await q.order('created_at', { ascending: false }).order('position', { referencedTable: 'order_items' }).limit(100));
   // Tables merged into each order's table ("T1.2 + T11.1")
   const joined = await joinedTablesByMain(ctx.restaurantId);
-  const kot = await kotStateByOrder(ctx.restaurantId, rows.map((r: any) => r.id));
   const orders = rows.map(orderDoc).map(o => ({
     ...o,
     joinedTables: (o.tableNumber && joined.get(o.tableNumber)) || [],
-    kot: kot.get(o._id) || null,
   }));
 
   // Attach the bill of each billed order (Bill No + how it was paid) for the Orders screen
@@ -128,8 +125,6 @@ export const POST = route(async (req) => {
     await restoreItemTables(order._id, [], { batch: result.created ? 1 : order.batchCount || 1, forTable });
     order = (await getOrder(result.order_id, restaurantId))!;
   }
-  // Kitchen KOT: the whole order, or only the dishes just added
-  await queueKot(restaurantId, order, result.created ? { kind: 'new' } : { kind: 'additional', batch: order.batchCount || 1 });
 
   if (!result.created) {
     // More dishes for a running order (even one already served): it goes back to the kitchen as a

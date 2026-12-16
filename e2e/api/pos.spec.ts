@@ -1,32 +1,27 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
-import { api, freeTable, menuItem, money, QA_TAG, startTestPrinting, stopTestPrinting } from '../qa';
+import { api, freeTable, menuItem, money, QA_TAG } from '../qa';
 
 // Phase 3 / 9 — restaurant workflows through the real API, on QA tables 16.1–16.4 only.
 // Every order carries the QA-TEST note; scripts/qa-cleanup.mjs removes all of it afterwards.
 
 let admin: APIRequestContext, manager: APIRequestContext, waiter: APIRequestContext, kitchen: APIRequestContext;
 let gstRate = 5;
-let savedPrinter: Awaited<ReturnType<typeof startTestPrinting>> | undefined;
 
 test.beforeAll(async () => {
   [admin, manager, waiter, kitchen] = await Promise.all([api('admin'), api('manager'), api('waiter'), api('kitchen')]);
-  // KOT slips are checked here: printing on, to a fake printer (aborts if a real one is set up)
-  savedPrinter = await startTestPrinting('both');
   gstRate = (await (await admin.get('/api/restaurant')).json()).gstRate ?? 5;
   for (const t of [1601, 1602, 1603, 1604]) await freeTable(admin, t);
 });
 
 test.afterAll(async () => {
   for (const t of [1601, 1602, 1603, 1604]) await freeTable(admin, t).catch(() => {});
-  await stopTestPrinting(savedPrinter);
   await Promise.all([admin, manager, waiter, kitchen].map(c => c.dispose()));
 });
 
 const sum = (items: { price: number; quantity: number }[]) => items.reduce((n, i) => n + i.price * i.quantity, 0);
-const kotsOf = async (orderId: string) => (await (await admin.get(`/api/orders/${orderId}/kot`)).json()) as { kind: string; payload: { items: { name: string; quantity: number; notes: string; forTable: string }[]; tables: string; notes: string } }[];
 const tableOf = async (n: number) => (await (await admin.get('/api/tables')).json()).find((t: { tableNumber: number }) => t.tableNumber === n);
 
-test('S1 dine-in: order -> KOT -> add items -> kitchen flow -> bill with 10% -> table freed', async () => {
+test('S1 dine-in: order -> add items -> kitchen flow -> bill with 10% -> table freed', async () => {
   const biryani = await menuItem(waiter, 'Chicken Biryani', 2, 'extra raita');
   const naan = await menuItem(waiter, 'Butter Naan', 3);
   // Price tampering: the server must use the menu price, not the price the client sends
@@ -38,21 +33,10 @@ test('S1 dine-in: order -> KOT -> add items -> kitchen flow -> bill with 10% -> 
   expect(Number(order.totalAmount)).toBe(money(sum([biryani, naan])));
   expect((await tableOf(1601)).status).toBe('occupied');
 
-  let kots = await kotsOf(order._id);
-  expect(kots.map(k => k.kind)).toEqual(['new']);
-  expect(kots[0].payload.tables).toBe('16.1');
-  expect(kots[0].payload.items).toEqual(expect.arrayContaining([
-    expect.objectContaining({ name: 'Chicken Biryani', quantity: 2, notes: 'extra raita' }),
-    expect.objectContaining({ name: 'Butter Naan', quantity: 3 }),
-  ]));
-
-  // Captain adds dishes -> ADDITIONAL KOT with only the new dish
+  // Captain adds dishes
   const rice = await menuItem(waiter, 'Jeera Rice', 1);
   const add = await waiter.put(`/api/orders/${order._id}`, { data: { items: [biryani, naan, rice] } });
   expect(add.status(), await add.text()).toBe(200);
-  kots = await kotsOf(order._id);
-  expect(kots.map(k => k.kind)).toEqual(['new', 'additional']);
-  expect(kots[1].payload.items.map(i => `${i.quantity} ${i.name}`)).toEqual(['1 Jeera Rice']);
 
   // Captain may NOT take away a dish already sent to the kitchen
   const reduce = await waiter.put(`/api/orders/${order._id}`, { data: { items: [biryani, { ...naan, quantity: 1 }, rice] } });
@@ -99,8 +83,6 @@ test('S2 takeaway: parcel with name/phone, Rs 50 off, UPI bill', async () => {
   const o = await res.json();
   expect(o.orderType).toBe('takeaway');
   expect(o.tableNumber).toBeNull();
-  const kot = (await kotsOf(o._id))[0];
-  expect(kot.kind).toBe('new');
   const bill = await (await manager.post('/api/bills', { data: { orderId: o._id, paymentMode: 'upi', discount: { type: 'amount', value: 50, reason: QA_TAG } } })).json();
   const sub = soup.price * 2;
   expect(bill.discountAmount).toBe(50);
@@ -125,7 +107,6 @@ test('S4/S6 cancel rules: captain cannot cancel; manager cancels a dish and the 
   expect(after.items.find((i: { name: string }) => i.name === 'Dal Fry').quantity).toBe(1);
   const log = await (await manager.get(`/api/orders/${o._id}/cancel`)).json();
   expect(log[0]).toEqual(expect.objectContaining({ name: 'Dal Fry', quantity: 1, reason: `${QA_TAG} too salty` }));
-  expect((await kotsOf(o._id)).map(k => k.kind)).toContain('cancelled');
 
   // Cancelling more than ordered is refused
   expect((await manager.post(`/api/orders/${o._id}/cancel`, { data: { items: [{ name: 'Plain Naan', quantity: 9 }], reason: QA_TAG } })).status()).toBe(400);
@@ -161,9 +142,6 @@ test('merge: order from the joined table, one bill lists both tables, both freed
   const o = await (await waiter.post('/api/orders', { data: { tableNumber: 1604, notes: QA_TAG, items: [await menuItem(waiter, 'Paneer Tikka Masala', 1)] } })).json();
   expect(o.tableNumber).toBe(1603);
   expect(o.items[0].tableNumber).toBe(1604);
-  const kot = (await kotsOf(o._id))[0];
-  expect(kot.payload.tables).toBe('16.3 + 16.4');
-  expect(kot.payload.items[0].forTable).toBe('16.4');
   const b = await (await manager.post('/api/bills', { data: { orderId: o._id, paymentMode: 'cash' } })).json();
   expect(b.joinedTables).toEqual([1604]);
   expect([(await tableOf(1603)).status, (await tableOf(1604)).status, (await tableOf(1604)).mergedInto]).toEqual(['available', 'available', null]);
@@ -185,12 +163,4 @@ test('S5 concurrency: two staff order the same free table at once -> ONE order',
     admin.post('/api/bills', { data: { orderId: open[0]._id, paymentMode: 'cash' } }),
   ]);
   expect([x.status(), y.status()].sort()).toEqual([201, 409]);
-});
-
-test('reprint KOT (manager) and KOT not allowed for captain', async () => {
-  const o = await (await waiter.post('/api/orders', { data: { tableNumber: 1601, notes: QA_TAG, items: [await menuItem(waiter, 'Steam Rice', 1)] } })).json();
-  expect((await waiter.post(`/api/orders/${o._id}/kot`)).status()).toBe(403);
-  expect((await manager.post(`/api/orders/${o._id}/kot`)).status()).toBe(201);
-  expect((await kotsOf(o._id)).map(k => k.kind)).toEqual(['new', 'reprint']);
-  await freeTable(admin, 1601);
 });

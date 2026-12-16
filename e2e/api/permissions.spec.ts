@@ -25,8 +25,6 @@ const probes: Probe[] = [
   { method: 'GET', path: '/api/discount-days', allowed: MANAGER },
   { method: 'POST', path: '/api/discount-days', allowed: ADMIN, body: {} },
   { method: 'DELETE', path: `/api/discount-days/${FAKE}`, allowed: ADMIN },
-  { method: 'GET', path: '/api/kitchen-printer', allowed: MANAGER },
-  { method: 'PUT', path: '/api/kitchen-printer', allowed: ADMIN, body: {} },
   { method: 'POST', path: '/api/menu', allowed: MANAGER, body: {} },
   { method: 'PUT', path: `/api/menu/${FAKE}`, allowed: MANAGER, body: {} },
   { method: 'DELETE', path: `/api/menu/${FAKE}`, allowed: MANAGER },
@@ -39,8 +37,6 @@ const probes: Probe[] = [
   { method: 'PUT', path: `/api/orders/${FAKE}/status`, allowed: [], body: { status: 'cancelled' } },
   { method: 'POST', path: `/api/orders/${FAKE}/cancel`, allowed: MANAGER, body: {} },
   { method: 'GET', path: `/api/orders/${FAKE}/cancel`, allowed: NOT_KITCHEN },
-  { method: 'GET', path: `/api/orders/${FAKE}/kot`, allowed: NOT_KITCHEN },
-  { method: 'POST', path: `/api/orders/${FAKE}/kot`, allowed: MANAGER },
   { method: 'PUT', path: `/api/orders/${FAKE}/payment`, allowed: MANAGER, body: {} },
   { method: 'GET', path: '/api/reports/daily', allowed: ADMIN },
   { method: 'GET', path: '/api/reports/monthly', allowed: ADMIN },
@@ -57,9 +53,6 @@ const probes: Probe[] = [
   { method: 'POST', path: '/api/users', allowed: ADMIN, body: {} },
   { method: 'PUT', path: `/api/users/${FAKE}`, allowed: ADMIN, body: {} },
   { method: 'DELETE', path: `/api/users/${FAKE}`, allowed: ADMIN },
-  // Rotating the print key would break the real printer setup: only DENIED roles are probed
-  { method: 'POST', path: '/api/kitchen-printer/key', allowed: [] },
-  { method: 'POST', path: '/api/kitchen-printer/test', allowed: ADMIN },
 ];
 
 const call = (ctx: APIRequestContext, p: Probe) =>
@@ -70,7 +63,6 @@ for (const who of [null, ...ROLES] as (Role | null)[]) {
     const ctx = await api(who);
     const wrong: string[] = [];
     for (const p of probes) {
-      if (p.path === '/api/kitchen-printer/key' && who === 'admin') continue;
       const res = await call(ctx, p);
       const allowed = who !== null && p.allowed.includes(who);
       const s = res.status();
@@ -81,16 +73,6 @@ for (const who of [null, ...ROLES] as (Role | null)[]) {
     expect(wrong, wrong.join('\n')).toEqual([]);
   });
 }
-
-test('print program endpoints need the print key, not a staff login', async () => {
-  for (const who of [null, 'admin'] as (Role | null)[]) {
-    const ctx = await api(who);
-    expect((await ctx.get('/api/print-agent/jobs')).status()).toBe(401);
-    expect((await ctx.get('/api/print-agent/jobs', { headers: { Authorization: 'Bearer dkp_not-a-real-key-123456' } })).status()).toBe(401);
-    expect((await ctx.post(`/api/print-agent/jobs/${FAKE}`, { data: { result: 'printed' } })).status()).toBe(401);
-    await ctx.dispose();
-  }
-});
 
 test('no public menu: signed-out visitors get nothing', async () => {
   const ctx = await api(null);

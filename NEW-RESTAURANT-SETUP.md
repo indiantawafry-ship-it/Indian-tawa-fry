@@ -49,8 +49,8 @@ Replace these with the new restaurant's own pictures, keeping the same names and
 
 ## 7. Put it online
 See `DEPLOYMENT.md` (Vercel). Add the same values from `.env.local` in Vercel's
-Environment Variables. Set `NEXT_PUBLIC_APP_URL` to the new site address so the table QR codes open it.
+Environment Variables. Set `NEXT_PUBLIC_APP_URL` to the new site address.
 
-## 8. Kitchen printer (optional)
-See `print-agent/README.md` and `docs/KOT-PRINTER-SETUP.md`. Copy
-`print-agent/config.example.json` to `config.json`, then put in the new site address and the print key from POS Settings.
+## 8. Kitchen
+The kitchen uses a tablet: log in as the kitchen account and keep Kitchen View open.
+Orders arrive on the New tab; there is no kitchen (KOT) printer.

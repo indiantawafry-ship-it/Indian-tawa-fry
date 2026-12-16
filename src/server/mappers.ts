@@ -138,7 +138,7 @@ export function orderDoc(o: Row) {
     orderType: o.order_type,
     tableId: o.table_id,
     tableNumber: o.table_number,
-    // Shift Table: tables this order was moved from (the paper KOT still shows the first one)
+    // Shift Table: tables this order was moved from (shown on the kitchen screen)
     shiftedFrom: (o.shifted_from || []).map(Number),
     customerName: o.customer_name,
     customerPhone: o.customer_phone,
