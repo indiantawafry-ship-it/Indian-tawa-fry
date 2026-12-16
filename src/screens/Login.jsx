@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate } from '@/lib/router';
 import toast from 'react-hot-toast';
 import PasswordInput from '../components/shared/PasswordInput';
+import { POWERED_BY } from '@/lib/brand';
 
 export default function Login() {
   const { login } = useAuth();
@@ -52,7 +53,7 @@ export default function Login() {
         </form>
       </div>
       <div className="login-powered-by">
-        Powered by <a href="https://www.noortechnolab.online/" target="_blank" rel="noopener noreferrer">Noor Techno Lab</a>
+        Powered by <a href={POWERED_BY.url} target="_blank" rel="noopener noreferrer">{POWERED_BY.name}</a>
       </div>
     </div>
   );

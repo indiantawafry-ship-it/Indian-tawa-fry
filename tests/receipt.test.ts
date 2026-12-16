@@ -22,12 +22,17 @@ describe('bill layout', () => {
     expect(text).toContain('TOTAL                13          2620.00');
     expect(text).toMatch(/Net Payable\s+2620\.00/);
     expect(text).toMatch(/E\. & O\. E\.\s+Thanks\.\.\. Visit Again\.\.\./);
-    expect(text).not.toMatch(/BILL OF SUPPLY|ORIGINAL|Wtr|Capt|Order#/i);
+    expect(text.split('\n')[0]).toMatch(/^\s*INVOICE\s+ORIGINAL$/);
+    expect(text).not.toMatch(/BILL OF SUPPLY|Wtr|Capt|Order#/i);
   });
   test('0% GST: no CGST/SGST lines, but the saved GST number is still printed', () => {
     const text = receiptText(bill(0, 0), restaurant);
     expect(text).toContain('GSTNo.: 24ABCDE1234F1Z5');
     expect(text).not.toMatch(/CGST|SGST/);
+  });
+  test('software credit is the last line of every bill', () => {
+    const lines = receiptText(bill(0, 0), restaurant).split('\n');
+    expect(lines[lines.length - 1].trim()).toBe('Noor Technolab - www.noortechnolab.online');
   });
   test('no GST number saved: none printed', () => {
     expect(receiptText(bill(0, 0), { ...restaurant, gstNumber: '' })).not.toMatch(/GST/);

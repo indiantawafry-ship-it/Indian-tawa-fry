@@ -1,5 +1,6 @@
 import { tableLabel } from '@/lib/tables';
 import { getBillCopies } from './bill-copies';
+import { BILL_CREDIT, BILL_TITLE } from '@/lib/brand';
 // Bill maths and receipt printing shared by the admin and waiter billing screens.
 
 
@@ -85,6 +86,7 @@ export function printReceipt(bill, restaurant = {}, win = null, copies = getBill
       * { margin: 0; padding: 0; box-sizing: border-box; }
       body { font-family: Arial, Helvetica, sans-serif; width: 300px; margin: 0 auto; padding: 14px 8px; font-size: 12px; color: #000; }
       .center { text-align: center; }
+      .title { display: flex; justify-content: space-around; font-size: 13px; letter-spacing: 0.5px; margin-bottom: 6px; }
       .name { font-size: 17px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 3px; }
       .info { font-size: 11.5px; line-height: 1.45; }
       .dash { border-top: 1px dashed #000; margin: 8px 0; }
@@ -100,6 +102,7 @@ export function printReceipt(bill, restaurant = {}, win = null, copies = getBill
       .total td { font-weight: 700; font-size: 13px; }
       .net { display: flex; justify-content: space-between; font-size: 17px; font-weight: 700; margin: 6px 0 2px; }
       .foot { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; margin-top: 4px; }
+      .credit { text-align: center; font-size: 9.5px; margin-top: 8px; }
       @media print { @page { margin: 0; } }
     </style>
   </head>
@@ -122,6 +125,7 @@ export function printReceipt(bill, restaurant = {}, win = null, copies = getBill
 // One copy of the printed bill (the inside of <body>)
 function receiptBody(bill, restaurant, e, hasGst, half, halfRate, placeLabel, placeValue) {
   return `
+    <div class="title"><span>${e(BILL_TITLE.left)}</span><span>${e(BILL_TITLE.right)}</span></div>
     <div class="center">
       <div class="name">${e(restaurant.name || 'Restaurant')}</div>
       ${restaurant.address ? `<div class="info">${e(restaurant.address)}</div>` : ''}
@@ -151,7 +155,8 @@ function receiptBody(bill, restaurant, e, hasGst, half, halfRate, placeLabel, pl
     <div class="dash"></div>
     <div class="net"><span>Net Payable</span><span>${money(bill.totalAmount)}</span></div>
     <div class="double"></div>
-    <div class="foot"><span>E. &amp; O. E.</span><span>${e(restaurant.receiptFooter || 'Thanks... Visit Again...')}</span></div>`;
+    <div class="foot"><span>E. &amp; O. E.</span><span>${e(restaurant.receiptFooter || 'Thanks... Visit Again...')}</span></div>
+    <div class="credit">${e(BILL_CREDIT)}</div>`;
 }
 
 // Plain-text copy of the bill for the "Download" button in bill history (same layout).
@@ -167,6 +172,7 @@ export function receiptText(bill, restaurant = {}) {
   const hasGst = (bill.gstRate || 0) > 0;
   const [placeLabel, placeValue] = tableLine(bill);
   return [
+    center(`${BILL_TITLE.left}          ${BILL_TITLE.right}`),
     center((restaurant.name || 'Restaurant').toUpperCase()),
     ...(restaurant.address ? [center(restaurant.address)] : []),
     ...(restaurant.phone ? [center(`Phone : ${restaurant.phone}`)] : []),
@@ -189,5 +195,7 @@ export function receiptText(bill, restaurant = {}) {
     pair('Net Payable', money(bill.totalAmount)),
     line,
     pair('E. & O. E.', restaurant.receiptFooter || 'Thanks... Visit Again...'),
+    '',
+    center(BILL_CREDIT),
   ].join('\n');
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { tableLabel } from '@/lib/tables';
+import { POWERED_BY } from '@/lib/brand';
 // Excel (.xlsx) downloads for the Reports page. ExcelJS is loaded only when a report
 // is downloaded, so it doesn't slow down the page.
 
@@ -33,7 +34,12 @@ function header(ws, restaurant, title, columns) {
     ws.mergeCells(i + 1, 1, i + 1, span);
   });
   ws.getRow(2).height = restaurant?.address && restaurant.address.length > 60 ? 30 : 15;
-  ws.addRow([]);
+  // Row 5: software credit (keeps the table header on row 6)
+  const credit = ws.getRow(lines.length + 1);
+  credit.getCell(1).value = { text: `Powered by ${POWERED_BY.name} · ${POWERED_BY.site}`, hyperlink: POWERED_BY.url };
+  credit.getCell(1).font = { italic: true, size: 9, color: { argb: 'FF718096' } };
+  credit.getCell(1).alignment = { horizontal: 'center' };
+  ws.mergeCells(lines.length + 1, 1, lines.length + 1, span);
   ws.columns = columns.map(c => ({ key: c.key, width: c.width }));
   const head = ws.addRow(columns.map(c => c.header));
   head.eachCell(cell => {
@@ -78,7 +84,8 @@ async function save(wb, fileName) {
 async function newWorkbook() {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Indian Tawa Fry POS';
+  wb.creator = `Indian Tawa Fry POS · ${POWERED_BY.name}`;
+  wb.company = POWERED_BY.name;
   wb.created = new Date();
   return wb;
 }

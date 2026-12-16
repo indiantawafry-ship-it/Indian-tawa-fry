@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from '@/lib/router';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
+import { POWERED_BY } from '@/lib/brand';
 import { BellRingIcon, ChartColumnIcon, ChefHatIcon, CircleCheckIcon, ClipboardListIcon, ConciergeBellIcon, CreditCardIcon, LayoutDashboardIcon, LayoutGridIcon, LogOutIcon, MenuIcon, SettingsIcon, ShoppingBagIcon, UserCogIcon, UtensilsCrossedIcon } from 'lucide-react';
 
 const ico = { size: 18, strokeWidth: 1.9 };
@@ -18,12 +19,19 @@ function NavItem({ icon, label, path, navigate, location, onNavigate }) {
   );
 }
 
-export default function Sidebar({ role }) {
+// `drawer`: the menu is hidden at every screen size and slides out only when the page opens it
+// (the kitchen tablet), with `open` / `onOpenChange` controlled by the page's own menu button.
+export default function Sidebar({ role, drawer = false, open: openProp, onOpenChange }) {
   const { user, restaurant, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const nav = (path) => navigate(path);
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = drawer ? Boolean(openProp) : openState;
+  const setOpen = (v) => {
+    const next = typeof v === 'function' ? v(open) : v;
+    if (drawer) onOpenChange?.(next); else setOpenState(next);
+  };
 
   // Close the mobile drawer whenever the route changes
   useEffect(() => { setOpen(false); }, [location.pathname]);
@@ -64,16 +72,16 @@ export default function Sidebar({ role }) {
   return (
     <>
       {/* Mobile top bar with hamburger — only visible on small screens */}
-      <div className="mobile-topbar">
+      {!drawer && <div className="mobile-topbar">
         <button className="hamburger-btn" onClick={() => setOpen(o => !o)} aria-label="Toggle menu">
           <MenuIcon size={22} />
         </button>
         <span className="mobile-topbar-title">{restaurant?.name || 'Indian Tawa Fry'}</span>
-      </div>
+      </div>}
 
-      {open && <div className="sidebar-backdrop" onClick={() => setOpen(false)} />}
+      {open && <div className={`sidebar-backdrop ${drawer ? 'sidebar-backdrop-drawer' : ''}`} onClick={() => setOpen(false)} />}
 
-      <div className={`sidebar ${open ? 'open' : ''}`}>
+      <div className={`sidebar ${drawer ? 'sidebar-drawer' : ''} ${open ? 'open' : ''}`}>
         <div className="sidebar-logo" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ minWidth: 0 }}>
             <h2>{restaurant?.name || 'Indian Tawa Fry'}</h2>
@@ -104,6 +112,9 @@ export default function Sidebar({ role }) {
           <button className="logout-btn" onClick={handleLogout}>
             <LogOutIcon size={16} /> Logout
           </button>
+          <a className="sidebar-powered-by" href={POWERED_BY.url} target="_blank" rel="noopener noreferrer">
+            Powered by <strong>{POWERED_BY.name}</strong>
+          </a>
         </div>
       </div>
     </>

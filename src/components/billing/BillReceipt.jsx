@@ -4,6 +4,7 @@ import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { discountLabel, groupBillItems, printReceipt, receiptBillNo, receiptDate } from './receipt';
 import { tableLabel } from '@/lib/tables';
+import { BILL_CREDIT, BILL_TITLE } from '@/lib/brand';
 
 const money = (n) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
 
@@ -25,6 +26,9 @@ export function BillPaper({ bill, children }) {
 
   return (
     <div className="bill-paper">
+      <div style={{ display: 'flex', justifyContent: 'space-around', fontSize: 13, letterSpacing: 0.5, marginBottom: 6 }}>
+        <span>{BILL_TITLE.left}</span><span>{BILL_TITLE.right}</span>
+      </div>
       <div className="bill-header">
         <h2 style={{ textTransform: 'uppercase' }}>{restaurant?.name || 'Restaurant'}</h2>
         {restaurant?.address && <p style={{ fontSize: 12, color: '#4A5568' }}>{restaurant.address}</p>}
@@ -85,6 +89,7 @@ export function BillPaper({ bill, children }) {
       <div className="bill-row" style={{ fontSize: 12, color: '#4A5568' }}>
         <span>E. &amp; O. E.</span><span>{restaurant?.receiptFooter || 'Thanks... Visit Again...'}</span>
       </div>
+      <div style={{ textAlign: 'center', fontSize: 11, color: '#718096', marginTop: 8 }}>{BILL_CREDIT}</div>
       {children}
     </div>
   );

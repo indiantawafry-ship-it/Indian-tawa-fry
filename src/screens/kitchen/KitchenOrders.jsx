@@ -1,289 +1,144 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { playChime, useSocket } from '../../context/SocketContext';
-import { CircleCheckIcon, RefreshCwIcon } from 'lucide-react';
+import { CheckIcon, ChefHatIcon, CircleCheckIcon, RefreshCwIcon } from 'lucide-react';
 import { tableLabel } from '@/lib/tables';
 import Loader from '../../components/shared/Loader';
 
-const STATUS_FLOW = {
-  pending: { next: 'accepted', label: 'Accept', color: '#3182ce', bg: '#ebf8ff', border: '#bee3f8' },
-  accepted: { next: 'preparing', label: 'Start Preparing', color: '#805ad5', bg: '#faf5ff', border: '#d6bcfa' },
-  preparing: { next: 'ready', label: 'Mark All Ready', color: '#38a169', bg: '#f0fff4', border: '#9ae6b4' },
-  // Ready: the kitchen is done. The captain marks it served on their phone.
-};
+// Kitchen tablet. Two taps per order: Start Cooking -> Ready. ("accepted" from older screens is
+// treated as new.) Newest tickets, and orders a captain just added dishes to, are always on top.
 
-const STATUS_HEADER_BG = {
-  pending: { bg: '#fffaf0', border: '#ED8936', text: '#c05621' },
-  accepted: { bg: '#ebf8ff', border: '#3182ce', text: '#2c5282' },
-  preparing: { bg: '#faf5ff', border: '#805ad5', text: '#553c9a' },
-  ready: { bg: '#f0fff4', border: '#38a169', text: '#276749' },
-};
+const GROUP = { pending: 'new', accepted: 'new', preparing: 'cooking', ready: 'ready' };
+const TABS = [
+  { key: 'all', label: 'All' },
+  { key: 'new', label: 'New' },
+  { key: 'cooking', label: 'Cooking' },
+  { key: 'ready', label: 'Ready' },
+];
+const FRESH_MS = 10000; // how long a just-arrived ticket stays highlighted
 
-function KitchenCard({ order, onStatusChange, onToggleItem }) {
-  const [elapsed, setElapsed] = useState(0);
+const activityTime = (o) => Math.max(new Date(o.createdAt).getTime(), o.lastUpdatedByWaiter ? new Date(o.lastUpdatedByWaiter).getTime() : 0);
+// Dishes a captain added in the latest round that the kitchen hasn't finished yet
+const newAdditions = (o) => (o.batchCount > 1 && o.lastUpdatedByWaiter != null)
+  ? o.items.filter(i => !i.served && !i.ready && i.batchNumber === o.batchCount)
+  : [];
+// New tickets and orders with new dishes first, then cooking, then ready; newest first inside each
+const rank = (o) => (GROUP[o.status] === 'new' || newAdditions(o).length ? 0 : GROUP[o.status] === 'cooking' ? 1 : 2);
+const sortOrders = (list) => [...list].sort((a, b) => rank(a) - rank(b) || activityTime(b) - activityTime(a));
 
+function useElapsed(since) {
+  const [secs, setSecs] = useState(0);
   useEffect(() => {
-    const created = new Date(order.createdAt).getTime();
-    const tick = () => setElapsed(Math.floor((Date.now() - created) / 1000));
+    const start = new Date(since).getTime();
+    const tick = () => setSecs(Math.max(0, Math.floor((Date.now() - start) / 1000)));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [order.createdAt]);
+  }, [since]);
+  return secs;
+}
 
-  const mins = Math.floor(elapsed / 60);
-  const secs = elapsed % 60;
-  const isUrgent = elapsed > 900;
+function KitchenCard({ order, fresh, busy, onStatusChange, onToggleItem }) {
+  const secs = useElapsed(order.createdAt);
+  const mins = Math.floor(secs / 60);
+  const timerLevel = mins >= 20 ? 'late' : mins >= 10 ? 'warn' : 'ok';
+  // 7:05 under an hour, then 1h 12m
+  const timer = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}:${String(secs % 60).padStart(2, '0')}`;
+  const group = GROUP[order.status] || 'new';
 
-  const headerStyle = STATUS_HEADER_BG[order.status] || STATUS_HEADER_BG.pending;
-  const flow = STATUS_FLOW[order.status];
+  const added = newAdditions(order);
+  const addedIds = new Set(added.map(i => i._id));
+  const served = order.items.filter(i => i.served);
+  const rest = order.items.filter(i => !i.served && !addedIds.has(i._id));
+  const toServe = order.items.filter(i => !i.served);
+  const readyCount = toServe.filter(i => i.ready).length;
 
-  const latestBatch = order.batchCount || 1;
-  const isUpdatedOrder = latestBatch > 1 && order.lastUpdatedByWaiter != null;
+  const extraTables = [...new Set(order.items.map(i => i.tableNumber).filter(n => n && n !== order.tableNumber))];
+  const place = order.orderType === 'takeaway'
+    ? `Parcel ${order.takeawayToken || `#${order.orderNumber}`}`
+    : `T${[order.tableNumber, ...extraTables].map(tableLabel).join(' + T')}`;
 
-  // Split items cleanly using batchNumber — no timestamp guessing
-  // ✅ served=true → already delivered to customer
-  // 🆕 served=false AND batchNumber === latestBatch AND order was updated → newly added this round
-  // 🍳 served=false AND batchNumber < latestBatch → was ordered before, still being prepared
-  // 🍳 served=false AND batchNumber === 1 AND no update yet → normal in-progress items
-  const servedItems   = order.items.filter(item => item.served);
-  const newItems      = order.items.filter(item => !item.served && isUpdatedOrder && item.batchNumber === latestBatch);
-  const pendingItems  = order.items.filter(item => !item.served && !(isUpdatedOrder && item.batchNumber === latestBatch));
+  const updatedMins = order.lastUpdatedByWaiter ? Math.floor((Date.now() - new Date(order.lastUpdatedByWaiter).getTime()) / 60000) : null;
 
-  const updatedMinsAgo = isUpdatedOrder
-    ? Math.floor((Date.now() - new Date(order.lastUpdatedByWaiter).getTime()) / 60000)
-    : null;
-
-  // Dishes still to serve: how many the kitchen has ticked Ready
-  const toServe = order.items.filter(item => !item.served);
-  const readyCount = toServe.filter(item => item.ready).length;
-  const isReady = order.status === 'ready';
-
-  const READY_STYLE = {
-    wrap: { background: '#F0FFF4', border: '2px solid #48BB78' },
-    name: { color: '#276749' },
-    note: { color: '#276749', background: '#C6F6D5' },
-    qty:  { color: '#fff', background: '#38A169' },
-  };
-
-  const renderItem = (item, i, arr, baseStyle) => {
+  const dish = (item, kind) => {
     const tappable = !item.served && Boolean(onToggleItem);
-    const style = item.ready && !item.served ? READY_STYLE : baseStyle;
     return (
-    <div key={item._id || `${item.name}-${item.batchNumber}-${i}`}
-      role={tappable ? 'button' : undefined}
-      tabIndex={tappable ? 0 : undefined}
-      aria-pressed={tappable ? Boolean(item.ready) : undefined}
-      title={tappable ? (item.ready ? 'Tap to undo Ready' : 'Tap when this dish is ready') : undefined}
-      onClick={tappable ? () => onToggleItem(order, item) : undefined}
-      onKeyDown={tappable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggleItem(order, item); } } : undefined}
-      style={{
-      marginBottom: i < arr.length - 1 ? 8 : 0,
-      padding: '10px 12px',
-      borderRadius: 8,
-      cursor: tappable ? 'pointer' : 'default',
-      userSelect: 'none',
-      transition: 'background 0.15s, border-color 0.15s',
-      ...style.wrap
-    }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        {tappable && (
-          <span aria-hidden="true" style={{
-            width: 22, height: 22, borderRadius: 6, flexShrink: 0, marginRight: 10, marginTop: 1,
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 14, fontWeight: 900, color: 'white',
-            background: item.ready ? '#38A169' : 'white',
-            border: item.ready ? '2px solid #38A169' : '2px solid #A0AEC0',
-          }}>{item.ready ? '✓' : ''}</span>
-        )}
-        <div style={{ flex: 1 }}>
-          <span style={{ fontWeight: 700, fontSize: '0.93rem', ...style.name }}>{item.name}</span>
-          {item.ready && !item.served && (
-            <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', color: '#fff', background: '#38A169', borderRadius: 4, padding: '2px 6px', verticalAlign: 'middle' }}>READY</span>
-          )}
-          {item.tableNumber && item.tableNumber !== order.tableNumber && (<span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: '#fff', background: '#C05621', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>for T{tableLabel(item.tableNumber)}</span>)}
-          {item.notes && (
-            <div style={{
-              fontSize: 11, fontStyle: 'italic', marginTop: 3,
-              padding: '2px 7px', borderRadius: 4, display: 'inline-block',
-              ...style.note
-            }}>
-              {item.notes}
-            </div>
-          )}
-        </div>
-        <span style={{
-          fontWeight: 800, fontSize: '1rem', marginLeft: 12,
-          padding: '2px 10px', borderRadius: 20,
-          ...style.qty
-        }}>
-          ×{item.quantity}
+      <button
+        type="button"
+        key={item._id || `${item.name}-${item.batchNumber}`}
+        className={`kds-dish ${kind} ${item.ready && !item.served ? 'is-ready' : ''}`}
+        disabled={!tappable}
+        aria-pressed={tappable ? Boolean(item.ready) : undefined}
+        onClick={tappable ? () => onToggleItem(order, item) : undefined}
+      >
+        <span className="kds-qty">{item.quantity}</span>
+        <span className="kds-dish-text">
+          <span className="kds-dish-name">{item.name}</span>
+          {item.tableNumber && item.tableNumber !== order.tableNumber && <span className="kds-tag kds-tag-table">for T{tableLabel(item.tableNumber)}</span>}
+          {item.notes && <span className="kds-dish-note">{item.notes}</span>}
         </span>
-      </div>
-    </div>
+        {tappable && <span className="kds-check" aria-hidden="true">{item.ready ? <CheckIcon size={20} strokeWidth={3} /> : null}</span>}
+      </button>
     );
   };
 
   return (
-    <div className="kitchen-card" style={{
-      background: 'white', borderRadius: 12, overflow: 'hidden',
-      boxShadow: isUrgent
-        ? '0 0 0 3px #FC8181, 0 4px 12px rgba(0,0,0,0.1)'
-        : '0 2px 8px rgba(0,0,0,0.08)',
-      border: `2px solid ${headerStyle.border}`, transition: 'all 0.3s',
-      opacity: isReady ? 0.8 : 1,
-    }}>
-
-      {/* ── Header ── */}
-      <div style={{ padding: '12px 16px', background: headerStyle.bg, borderBottom: `2px solid ${headerStyle.border}` }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            {order.orderType === 'takeaway' ? (
-              <div style={{ fontWeight: 800, fontSize: '1rem', color: '#6B46C1', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span>PARCEL</span>
-                <span style={{ fontSize: 12, background: '#FAF5FF', border: '1px solid #D6BCFA', padding: '1px 6px', borderRadius: 4 }}>
-                  {order.takeawayToken || `#${order.orderNumber}`}
-                </span>
-              </div>
-            ) : (
-              <div style={{ fontWeight: 800, fontSize: '1rem', color: headerStyle.text }}>
-                Table T{[order.tableNumber, ...new Set(order.items.map(i => i.tableNumber).filter(n => n && n !== order.tableNumber))].map(tableLabel).join(' + T')}
-                {order.shiftedFrom?.length > 0 && (
-                  <span style={{ marginLeft: 6, fontSize: 12, fontWeight: 700, color: '#C05621' }}>(was T{order.shiftedFrom.map(tableLabel).join(', T')})</span>
-                )}
-              </div>
-            )}
-            <div style={{ fontSize: 12, color: '#718096', marginTop: 2 }}>
-              Order #{order.orderNumber}
-              {order.customerName && <span style={{ marginLeft: 6, fontWeight: 600, color: '#4A5568' }}>• {order.customerName}</span>}
-            </div>
-            {order.notes && (
-              <div style={{ fontSize: 11, color: '#C53030', fontWeight: 600, marginTop: 2, background: '#FFF5F5', padding: '2px 6px', borderRadius: 4, display: 'inline-block' }}>
-                {order.notes}
-              </div>
-            )}
-          </div>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: isUrgent ? '#e53e3e' : '#718096' }}>
-              {mins}:{secs.toString().padStart(2, '0')}
-            </div>
-            <div style={{ fontSize: 10, marginTop: 2, color: headerStyle.text, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              {order.status}
-            </div>
-          </div>
+    <article className={`kds-card g-${group} ${fresh ? 'is-fresh' : ''} ${timerLevel === 'late' && group !== 'ready' ? 'is-late' : ''}`}>
+      <header className="kds-card-head">
+        <div className="kds-card-top">
+          <span className="kds-place">{place}</span>
+          <span className={`kds-timer t-${timerLevel}`}>{timer}</span>
         </div>
+        <div className="kds-card-meta">
+          <span>#{order.orderNumber}</span>
+          {order.waiterName && <span>· {order.waiterName}</span>}
+          {order.customerCount > 0 && order.orderType !== 'takeaway' && <span>· {order.customerCount} guests</span>}
+          <span className={`kds-pill p-${group}`}>{group === 'new' ? 'New' : group === 'cooking' ? 'Cooking' : 'Ready'}</span>
+        </div>
+        {order.shiftedFrom?.length > 0 && <div className="kds-card-note">Moved from T{order.shiftedFrom.map(tableLabel).join(', T')}</div>}
+        {order.notes && <div className="kds-card-note">{order.notes}</div>}
+      </header>
 
-        {/* Updated banner */}
-        {isUpdatedOrder && (
-          <div style={{
-            marginTop: 8, padding: '5px 10px', borderRadius: 6,
-            background: '#FFF5F5', border: '1px solid #FC8181',
-            display: 'flex', alignItems: 'center', gap: 6,
-            fontSize: 11, color: '#C53030', fontWeight: 700
-          }}>
-            ORDER UPDATED — {updatedMinsAgo === 0 ? 'just now' : updatedMinsAgo === 1 ? '1 min ago' : `${updatedMinsAgo} mins ago`}
-            <span style={{ marginLeft: 'auto', fontWeight: 600, color: '#E53E3E' }}>
-              Batch #{latestBatch}
-            </span>
+      <div className="kds-card-body">
+        {added.length > 0 && (
+          <div className="kds-section">
+            <div className="kds-section-label added">
+              + New dishes{updatedMins !== null ? ` · ${updatedMins < 1 ? 'just now' : `${updatedMins} min ago`}` : ''}
+            </div>
+            {added.map(i => dish(i, 'added'))}
+          </div>
+        )}
+        {rest.length > 0 && (
+          <div className="kds-section">
+            {added.length > 0 && <div className="kds-section-label">Earlier dishes</div>}
+            {rest.map(i => dish(i, 'normal'))}
+          </div>
+        )}
+        {served.length > 0 && (
+          <div className="kds-section">
+            <div className="kds-section-label done">Served</div>
+            {served.map(i => dish(i, 'served'))}
           </div>
         )}
       </div>
 
-      {/* ── Body ── */}
-      <div style={{ padding: '14px 16px' }}>
-
-        {/* 🆕 NEW items — added in latest batch */}
-        {newItems.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
-            <div style={{
-              fontSize: 10, fontWeight: 800, textTransform: 'uppercase',
-              letterSpacing: '0.08em', color: '#C05621', marginBottom: 6
-            }}>
-              Prepare Now — New Addition ({newItems.length} {newItems.length === 1 ? 'item' : 'items'})
-            </div>
-            {newItems.map((item, i, arr) => renderItem(item, i, arr, {
-              wrap: { background: '#FFFBEB', border: '2px solid #F6AD55', boxShadow: '0 0 0 3px rgba(246,173,85,0.15)' },
-              name: { color: '#C05621' },
-              note: { color: '#DD6B20', background: '#FEEBC8' },
-              qty:  { color: '#fff', background: '#ED8936' }
-            }))}
-          </div>
-        )}
-
-        {/* 🍳 PENDING items — in progress, not yet served */}
-        {pendingItems.length > 0 && (
-          <div style={{ marginBottom: servedItems.length > 0 ? 12 : 0 }}>
-            {(newItems.length > 0 || servedItems.length > 0) && (
-              <div style={{
-                fontSize: 10, fontWeight: 800, textTransform: 'uppercase',
-                letterSpacing: '0.08em', color: '#2B6CB0', marginBottom: 6
-              }}>
-                In Progress ({pendingItems.length} {pendingItems.length === 1 ? 'item' : 'items'})
-              </div>
-            )}
-            {pendingItems.map((item, i, arr) => renderItem(item, i, arr, {
-              wrap: { background: '#EBF8FF', border: '1px solid #BEE3F8' },
-              name: { color: '#2C5282' },
-              note: { color: '#2B6CB0', background: '#BEE3F8' },
-              qty:  { color: '#fff', background: '#3182ce' }
-            }))}
-          </div>
-        )}
-
-        {/* ✅ ALREADY SERVED items */}
-        {servedItems.length > 0 && (
-          <div>
-            <div style={{
-              fontSize: 10, fontWeight: 800, textTransform: 'uppercase',
-              letterSpacing: '0.08em', color: '#38a169', marginBottom: 6
-            }}>
-              Already Served ({servedItems.length} {servedItems.length === 1 ? 'item' : 'items'})
-            </div>
-            {servedItems.map((item, i, arr) => renderItem(item, i, arr, {
-              wrap: { background: '#F0FFF4', border: '1px solid #9AE6B4', opacity: 0.8 },
-              name: { color: '#276749', textDecoration: 'line-through', textDecorationColor: '#68D391' },
-              note: { color: '#68D391', background: '#C6F6D5' },
-              qty:  { color: '#276749', background: '#C6F6D5' }
-            }))}
-          </div>
-        )}
-
-        {/* All done */}
-        {pendingItems.length === 0 && newItems.length === 0 && servedItems.length > 0 && (
-          <div style={{ textAlign: 'center', padding: '8px 0', color: '#38a169', fontWeight: 700, fontSize: 13 }}>
-            All items served for this order
-          </div>
-        )}
-      </div>
-
-      {/* ── Action button ── */}
-      {isReady && (
-        <div style={{ padding: '0 16px 16px' }}>
-          <div style={{ textAlign: 'center', padding: '10px', borderRadius: 8, background: '#F0FFF4', border: '1px dashed #48BB78', color: '#276749', fontWeight: 700, fontSize: 13 }}>
-            ✅ Ready · Waiting for captain
-          </div>
-        </div>
-      )}
-      {flow && (
-        <div style={{ padding: '0 16px 16px' }}>
-          <button
-            onClick={() => onStatusChange(order._id, flow.next)}
-            style={{
-              width: '100%', padding: '10px', borderRadius: 8, border: 'none',
-              cursor: 'pointer', fontWeight: 700, fontSize: 13, color: 'white',
-              background: flow.next === 'accepted' ? '#3182ce'
-                : flow.next === 'preparing' ? '#805ad5'
-                : flow.next === 'ready' ? '#38a169'
-                : '#276749',
-              transition: 'all 0.2s'
-            }}>
-            {flow.next === 'ready' && toServe.length > 1 ? `${flow.label} (${readyCount}/${toServe.length})` : flow.label}
+      <footer className="kds-card-foot">
+        {group === 'new' && (
+          <button type="button" className="kds-action a-start" disabled={busy} onClick={() => onStatusChange(order, 'preparing')}>
+            <ChefHatIcon size={22} /> Start Cooking
           </button>
-        </div>
-      )}
-    </div>
+        )}
+        {group === 'cooking' && (
+          <button type="button" className="kds-action a-ready" disabled={busy} onClick={() => onStatusChange(order, 'ready')}>
+            <CheckIcon size={22} strokeWidth={3} /> Ready{toServe.length > 1 ? ` (${readyCount}/${toServe.length})` : ''}
+          </button>
+        )}
+        {group === 'ready' && <div className="kds-waiting">Ready · waiting for captain</div>}
+      </footer>
+    </article>
   );
 }
 
@@ -292,14 +147,25 @@ const uniqueById = (list) => {
   const seen = new Set();
   return list.filter(o => (seen.has(o._id) ? false : seen.add(o._id)));
 };
+const isOpen = (o) => !['completed', 'cancelled', 'served', 'awaiting'].includes(o.status);
 
 export default function KitchenOrders() {
   const [rawOrders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const orders = uniqueById(rawOrders);
-  const [filter, setFilter] = useState('active');
+  const [tab, setTab] = useState('all');
   const [kitchenMode, setKitchenMode] = useState('');
+  const [fresh, setFresh] = useState({});
+  const [busy, setBusy] = useState({});
   const socket = useSocket();
+  const freshTimers = useRef({});
+  const orders = sortOrders(uniqueById(rawOrders));
+
+  const markFresh = (id) => {
+    setFresh(f => ({ ...f, [id]: true }));
+    clearTimeout(freshTimers.current[id]);
+    freshTimers.current[id] = setTimeout(() => setFresh(f => { const n = { ...f }; delete n[id]; return n; }), FRESH_MS);
+  };
+  useEffect(() => () => Object.values(freshTimers.current).forEach(clearTimeout), []);
 
   // Settings -> Kitchen Mode: in Thermal Printer mode this screen is optional
   useEffect(() => {
@@ -310,14 +176,14 @@ export default function KitchenOrders() {
   }, []);
 
   const load = async () => {
-    let res;
     try {
-      res = await axios.get('/api/orders?active=true');
+      const res = await axios.get('/api/orders?active=true');
+      setOrders(uniqueById(res.data.filter(isOpen)));
+    } catch {
+      toast.error('Could not load orders. Check the connection.');
     } finally {
       setLoading(false);
     }
-    const active = res.data.filter(o => !['completed', 'cancelled', 'served', 'awaiting'].includes(o.status));
-    setOrders(uniqueById(active));
   };
 
   useEffect(() => { load(); }, []);
@@ -328,26 +194,25 @@ export default function KitchenOrders() {
     socket.on('new-order', (order) => {
       if (order.status === 'awaiting') return;
       setOrders(prev => [order, ...prev.filter(o => o._id !== order._id)]);
-      toast.success(`New order! Table T${tableLabel(order.tableNumber)} — #${order.orderNumber}`, { duration: 8000 });
+      markFresh(order._id);
+      toast.success(`New KOT · ${order.orderType === 'takeaway' ? 'Parcel' : `T${tableLabel(order.tableNumber)}`} · #${order.orderNumber}`, { duration: 6000 });
     });
 
     socket.on('order-updated', (updated) => {
       if (updated.status === 'awaiting') return;
       // A served order that gets new items comes back to the kitchen as "preparing"
       setOrders(prev => {
-        if (['completed', 'cancelled', 'served'].includes(updated.status)) return prev.filter(o => o._id !== updated._id);
+        if (!isOpen(updated)) return prev.filter(o => o._id !== updated._id);
         return prev.some(o => o._id === updated._id)
           ? prev.map(o => (o._id === updated._id ? updated : o))
           : [updated, ...prev];
       });
-      const newCount = updated.items.filter(i => !i.served && i.batchNumber === updated.batchCount && updated.batchCount > 1).length;
-      if (newCount > 0) {
-        toast(`Order #${updated.orderNumber} updated — ${newCount} new item(s) added!`, {
-          duration: 10000,
-          style: { background: '#FFFBEB', border: '2px solid #F6AD55', fontWeight: 700 }
+      const added = updated.items.filter(i => !i.served && i.batchNumber === updated.batchCount && updated.batchCount > 1).length;
+      if (added > 0) {
+        markFresh(updated._id);
+        toast(`T${tableLabel(updated.tableNumber)} · #${updated.orderNumber}: ${added} new dish${added > 1 ? 'es' : ''}`, {
+          duration: 8000, style: { background: '#FFFBEB', border: '2px solid #F6AD55', fontWeight: 700 },
         });
-      } else {
-        toast('Order updated');
       }
     });
 
@@ -365,143 +230,93 @@ export default function KitchenOrders() {
     });
 
     socket.on('order-status-updated', (updated) => {
-      if (['completed', 'cancelled', 'served', 'awaiting'].includes(updated.status)) {
-        setOrders(prev => prev.filter(o => o._id !== updated._id));
-      } else {
-        setOrders(prev => prev.map(o => o._id === updated._id ? updated : o));
-      }
+      setOrders(prev => (isOpen(updated) ? prev.map(o => (o._id === updated._id ? updated : o)) : prev.filter(o => o._id !== updated._id)));
     });
 
     // A waiter / admin cancelled dishes: stop making them
     socket.on('items-cancelled', (c) => {
       playChime();
-      const place = c.tableNumber ? `T-${tableLabel(c.tableNumber)}` : (c.takeawayToken || 'Parcel');
+      const place = c.tableNumber ? `T${tableLabel(c.tableNumber)}` : (c.takeawayToken || 'Parcel');
       const what = c.wholeOrder ? `Order #${c.orderNumber} cancelled` : c.items.map(i => `${i.quantity} × ${i.name}`).join(', ') + ' cancelled';
       toast(`${place}: ${what}`, {
         id: `cancel-${c.orderId}-${Date.now()}`, duration: 15000,
-        style: { background: '#FFF5F5', border: '2px solid #E53E3E', color: '#9B2C2C', fontWeight: 800, fontSize: 15 }
+        style: { background: '#FFF5F5', border: '2px solid #E53E3E', color: '#9B2C2C', fontWeight: 800, fontSize: 16 },
       });
     });
 
     return () => {
-      socket.off('new-order');
-      socket.off('order-updated');
-      socket.off('order-status-updated');
-      socket.off('items-cancelled');
-      socket.off('items-ready');
-      socket.off('table-shifted');
+      ['new-order', 'order-updated', 'order-status-updated', 'items-cancelled', 'items-ready', 'table-shifted'].forEach(e => socket.off(e));
     };
   }, [socket]);
 
   // Tap a dish: tick / untick it Ready (shown at once, undone if the server says no)
   const toggleItem = async (order, item) => {
     const ready = !item.ready;
-    const patch = (o) => (o._id === order._id ? { ...o, items: o.items.map(i => (i._id === item._id ? { ...i, ready } : i)) } : o);
-    setOrders(prev => prev.map(patch));
+    const setReady = (value) => setOrders(prev => prev.map(o => (o._id === order._id
+      ? { ...o, items: o.items.map(i => (i._id === item._id ? { ...i, ready: value } : i)) }
+      : o)));
+    setReady(ready);
     try {
       const res = await axios.post(`/api/orders/${order._id}/items-ready`, { itemIds: [item._id], ready });
       setOrders(prev => prev.map(o => (o._id === res.data._id ? res.data : o)));
-      if (ready) toast.success(`${item.name} ready`, { duration: 2000 });
     } catch (err) {
-      setOrders(prev => prev.map(o => (o._id === order._id ? { ...o, items: o.items.map(i => (i._id === item._id ? { ...i, ready: item.ready } : i)) } : o)));
+      setReady(item.ready);
       toast.error(err.response?.data?.message || 'Could not update the dish');
     }
   };
 
-  const updateStatus = async (id, status) => {
+  // One tap moves the order on; the card updates at once from the server's answer
+  const updateStatus = async (order, status) => {
+    setBusy(b => ({ ...b, [order._id]: true }));
     try {
-      await axios.put(`/api/orders/${id}/status`, { status });
-      toast.success(`Status updated: ${status}`);
-      load();
+      const res = await axios.put(`/api/orders/${order._id}/status`, { status });
+      setOrders(prev => (isOpen(res.data) ? prev.map(o => (o._id === res.data._id ? res.data : o)) : prev.filter(o => o._id !== res.data._id)));
+      toast.success(status === 'preparing' ? 'Cooking started' : 'Marked ready', { duration: 1500 });
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not update the order');
+    } finally {
+      setBusy(b => { const n = { ...b }; delete n[order._id]; return n; });
     }
   };
 
-  const STATUS_ORDER = ['pending', 'accepted', 'preparing', 'ready'];
-  const filtered = filter === 'active'
-    ? orders
-    : orders.filter(o => o.status === filter);
-
-  const byStatus = STATUS_ORDER.reduce((acc, s) => {
-    acc[s] = filtered.filter(o => o.status === s);
-    return acc;
-  }, {});
-
-  const counts = STATUS_ORDER.reduce((acc, s) => {
-    acc[s] = orders.filter(o => o.status === s).length;
-    return acc;
-  }, {});
+  const counts = { all: orders.length, new: 0, cooking: 0, ready: 0 };
+  orders.forEach(o => { counts[GROUP[o.status] || 'new']++; });
+  const shown = tab === 'all' ? orders : orders.filter(o => (GROUP[o.status] || 'new') === tab);
 
   return (
-    <div>
-      <div className="page-header" style={{ background: '#1A202C', color: 'white', borderBottom: '1px solid #2D3748' }}>
-        <h1 style={{ color: 'white', fontFamily: 'Playfair Display', fontSize: '1.4rem' }}>
-          Kitchen Display
-        </h1>
-        <div className="flex-gap">
-          {[
-            { key: 'active',    label: `All Active (${orders.length})` },
-            { key: 'pending',   label: `Pending (${counts.pending})` },
-            { key: 'accepted',  label: `Accepted (${counts.accepted})` },
-            { key: 'preparing', label: `Preparing (${counts.preparing})` },
-            { key: 'ready',     label: `Ready (${counts.ready})` },
-          ].map(f => (
-            <button key={f.key} onClick={() => setFilter(f.key)}
-              className={`btn btn-sm ${filter === f.key ? 'btn-primary' : ''}`}
-              style={{
-                color: filter === f.key ? 'white' : '#CBD5E0',
-                background: filter === f.key ? '#FF6B35' : 'rgba(255,255,255,0.08)',
-                border: 'none', fontSize: 12
-              }}>
-              {f.label}
-            </button>
-          ))}
-          <button className="btn btn-sm" onClick={load}
-            style={{ background: 'rgba(255,255,255,0.1)', color: '#CBD5E0', border: 'none' }}>
-            <RefreshCwIcon size={18} />
+    <div className="kds-page">
+      <div className="kds-tabs" role="tablist">
+        {TABS.map(t => (
+          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key}
+            className={`kds-tab tab-${t.key} ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
+            {t.label}<span className="kds-count">{counts[t.key]}</span>
           </button>
-        </div>
+        ))}
+        <button type="button" className="kds-refresh" onClick={load} aria-label="Refresh orders">
+          <RefreshCwIcon size={22} />
+        </button>
       </div>
 
-      <div style={{ padding: 20, background: '#F7F8FA', minHeight: 'calc(100vh - 70px)' }}>
-        {kitchenMode === 'printer' && (
-          <div role="status" style={{
-            background: '#EBF8FF', border: '1px solid #90CDF4', color: '#2C5282', borderRadius: 10,
-            padding: '10px 14px', fontSize: 14, fontWeight: 600, marginBottom: 16,
-          }}>
-            🖨️ KOTs are printing on the kitchen printer. This screen is optional: it still shows every order.
-          </div>
-        )}
-        {loading ? (
-          <Loader label="Loading orders…" />
-        ) : orders.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '80px 20px', color: '#718096' }}>
-            <div style={{ fontSize: '4rem', marginBottom: 16 }}><CircleCheckIcon size={64} strokeWidth={1.5} /></div>
-            <h2 style={{ fontFamily: 'Inter', fontWeight: 700 }}>No Active Orders</h2>
-            <p style={{ marginTop: 8 }}>Waiting for new orders from captains...</p>
-          </div>
-        ) : filter === 'active' ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
-            {STATUS_ORDER.map(status =>
-              byStatus[status].map(order => (
-                <KitchenCard key={order._id} order={order} onStatusChange={updateStatus} onToggleItem={toggleItem} />
-              ))
-            )}
-          </div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
-            {filtered.map(order => (
-              <KitchenCard key={order._id} order={order} onStatusChange={updateStatus} onToggleItem={toggleItem} />
-            ))}
-            {filtered.length === 0 && (
-              <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 60, color: '#718096' }}>
-                No orders with status: {filter}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      {kitchenMode === 'printer' && (
+        <div role="status" className="kds-banner">KOTs are printing on the kitchen printer. This screen still shows every order.</div>
+      )}
+
+      {loading ? (
+        <Loader label="Loading orders…" />
+      ) : shown.length === 0 ? (
+        <div className="kds-empty">
+          <CircleCheckIcon size={72} strokeWidth={1.4} />
+          <h2>{orders.length === 0 ? 'No orders right now' : `Nothing in ${TABS.find(t => t.key === tab).label}`}</h2>
+          <p>New KOTs from the captains appear here at the top.</p>
+        </div>
+      ) : (
+        <div className="kds-grid">
+          {shown.map(order => (
+            <KitchenCard key={order._id} order={order} fresh={Boolean(fresh[order._id])} busy={Boolean(busy[order._id])}
+              onStatusChange={updateStatus} onToggleItem={toggleItem} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
