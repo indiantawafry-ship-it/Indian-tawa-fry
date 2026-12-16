@@ -2213,3 +2213,7 @@ div.kds-dish { cursor: default; }
 .kds-start-one:disabled { opacity: 0.6; cursor: wait; }
 .kds-served-line.kds-also { text-decoration: none; color: #718096; }
 .cap-state.st-sent { background: #FEEBC8; color: #9C4221; }
+
+/* Admin / manager in Kitchen View: normal sidebar, kitchen tabs stick to the top */
+.kds-in-admin .kds-tabs { top: 0; }
+@media (max-width: 768px) { .kds-in-admin .kds-tabs { top: 55px; } }

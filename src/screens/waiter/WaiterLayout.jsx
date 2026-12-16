@@ -88,9 +88,19 @@ function CaptainShell({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const readyCount = orders.reduce((n, o) => n + readyDishes(o).length, 0);
 
+  // Admin / manager opening Captain View: keep their usual sidebar, always open
+  if (['admin', 'manager'].includes(user?.role)) {
+    return (
+      <div className="app-layout">
+        <Sidebar role={user.role} />
+        <div className="main-content">{children}</div>
+      </div>
+    );
+  }
+
   return (
     <div className="cap-layout">
-      <Sidebar role={['admin', 'manager'].includes(user?.role) ? user.role : 'waiter'} drawer open={menuOpen} onOpenChange={setMenuOpen} />
+      <Sidebar role="waiter" drawer open={menuOpen} onOpenChange={setMenuOpen} />
       <header className="cap-topbar">
         <button type="button" className="kds-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu">
           <MenuIcon size={24} />

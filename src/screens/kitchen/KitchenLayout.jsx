@@ -23,10 +23,21 @@ function Clock() {
 export default function KitchenLayout({ children }) {
   const { user, restaurant } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Admin / manager opening Kitchen View: keep their usual sidebar, always open
+  if (['admin', 'manager'].includes(user?.role)) {
+    return (
+      <SocketProvider role="kitchen">
+        <div className="app-layout kds-in-admin">
+          <Sidebar role={user.role} />
+          <div className="main-content kds-layout">{children}</div>
+        </div>
+      </SocketProvider>
+    );
+  }
   return (
     <SocketProvider role="kitchen">
       <div className="kds-layout">
-        <Sidebar role={['admin', 'manager'].includes(user?.role) ? user.role : 'kitchen'} drawer open={menuOpen} onOpenChange={setMenuOpen} />
+        <Sidebar role="kitchen" drawer open={menuOpen} onOpenChange={setMenuOpen} />
         <header className="kds-topbar">
           <button type="button" className="kds-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu">
             <MenuIcon size={26} />
