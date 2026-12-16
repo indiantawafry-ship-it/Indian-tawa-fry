@@ -1,5 +1,5 @@
 import { isManagerRole, requireStaff, requireStaffNotKitchen } from '@/server/auth';
-import { rpc } from '@/server/db';
+import { db, rpc } from '@/server/db';
 import { getOrder, getOrderRow } from '@/server/data';
 import { ApiError, json, readBody, route } from '@/server/http';
 import { orderDoc } from '@/server/mappers';
@@ -45,7 +45,9 @@ export const PUT = route(async (req, { id }) => {
     removed = merged.removed;
     if (merged.addedNewBatch) {
       p.batch_count = merged.nextBatch;
-      if (['served', 'ready'].includes(order.status)) p.status = 'preparing';
+      // More dishes for the table: the ticket goes back to the kitchen's New tab, whatever stage
+      // the order was at. The chef taps Start Cooking -> Cooking -> Ready, like a first order.
+      p.status = 'pending';
     }
     p.last_updated_by_waiter = new Date().toISOString();
   } else if (order.items.length === 0) {
@@ -69,6 +71,11 @@ export const PUT = route(async (req, { id }) => {
   }
 
   await restoreItemTables(order._id, order.items, p.batch_count ? { batch: Number(p.batch_count), forTable } : undefined);
+  // Saving the order re-creates its dishes: keep the kitchen's "started cooking" marks
+  const startedIds = order.items.filter(i => i.started).map(i => i._id);
+  if (startedIds.length) {
+    await db().from('order_items').update({ started: true }).eq('order_id', order._id).in('id', startedIds);
+  }
   const updated = (await getOrder(order._id, ctx.restaurantId))!;
   if (p.batch_count) await queueKot(ctx.restaurantId, updated, { kind: 'additional', batch: Number(p.batch_count) });
   if (removed.length) await queueKot(ctx.restaurantId, updated, { kind: 'cancelled', removed, by: ctx.user.name });

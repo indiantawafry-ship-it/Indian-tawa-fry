@@ -8,26 +8,25 @@ import { CheckIcon, ChefHatIcon, CircleCheckIcon, RefreshCwIcon } from 'lucide-r
 import { tableLabel } from '@/lib/tables';
 import Loader from '../../components/shared/Loader';
 
-// Kitchen tablet. Two taps per order: Start Cooking -> Ready. ("accepted" from older screens is
-// treated as new.) Newest tickets, and orders a captain just added dishes to, are always on top.
+// Kitchen tablet. Every dish moves on its own:
+//   New (not started) --Start--> Cooking --tick--> Ready --captain serves--> gone
+// A card per order on each tab, showing only that tab's dishes. A table that orders again comes
+// back to New with just the added dishes, plus a short line of what it was already served.
 
-const GROUP = { pending: 'new', accepted: 'new', preparing: 'cooking', ready: 'ready' };
 const TABS = [
-  { key: 'all', label: 'All' },
   { key: 'new', label: 'New' },
   { key: 'cooking', label: 'Cooking' },
   { key: 'ready', label: 'Ready' },
 ];
 const FRESH_MS = 10000; // how long a just-arrived ticket stays highlighted
 
+// "started" is null until its SQL is run: then dishes of an order the kitchen started count as started
+const isStarted = (o, i) => (i.started ?? (i.ready || !['pending', 'accepted'].includes(o.status)));
+const stageOf = (o, i) => (i.served ? 'served' : i.ready ? 'ready' : isStarted(o, i) ? 'cooking' : 'new');
+const dishesIn = (o, stage) => o.items.filter(i => stageOf(o, i) === stage);
+const tabsOf = (o) => TABS.map(t => t.key).filter(k => dishesIn(o, k).length > 0);
 const activityTime = (o) => Math.max(new Date(o.createdAt).getTime(), o.lastUpdatedByWaiter ? new Date(o.lastUpdatedByWaiter).getTime() : 0);
-// Dishes a captain added in the latest round that the kitchen hasn't finished yet
-const newAdditions = (o) => (o.batchCount > 1 && o.lastUpdatedByWaiter != null)
-  ? o.items.filter(i => !i.served && !i.ready && i.batchNumber === o.batchCount)
-  : [];
-// New tickets and orders with new dishes first, then cooking, then ready; newest first inside each
-const rank = (o) => (GROUP[o.status] === 'new' || newAdditions(o).length ? 0 : GROUP[o.status] === 'cooking' ? 1 : 2);
-const sortOrders = (list) => [...list].sort((a, b) => rank(a) - rank(b) || activityTime(b) - activityTime(a));
+const sortOrders = (list) => [...list].sort((a, b) => activityTime(b) - activityTime(a));
 
 function useElapsed(since) {
   const [secs, setSecs] = useState(0);
@@ -41,52 +40,58 @@ function useElapsed(since) {
   return secs;
 }
 
-function KitchenCard({ order, fresh, busy, onStatusChange, onToggleItem }) {
-  const secs = useElapsed(order.createdAt);
+function KitchenCard({ order, view, fresh, busy, onStart, onReady, onToggleReady }) {
+  // A repeat order's timer counts from when the dishes were added
+  const since = view === 'new' && order.lastUpdatedByWaiter ? order.lastUpdatedByWaiter : order.createdAt;
+  const secs = useElapsed(since);
   const mins = Math.floor(secs / 60);
   const timerLevel = mins >= 20 ? 'late' : mins >= 10 ? 'warn' : 'ok';
-  // 7:05 under an hour, then 1h 12m
   const timer = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}:${String(secs % 60).padStart(2, '0')}`;
-  const group = GROUP[order.status] || 'new';
 
-  const added = newAdditions(order);
-  const addedIds = new Set(added.map(i => i._id));
-  const served = order.items.filter(i => i.served);
-  const rest = order.items.filter(i => !i.served && !addedIds.has(i._id));
-  const toServe = order.items.filter(i => !i.served);
-  const readyCount = toServe.filter(i => i.ready).length;
+  const dishes = dishesIn(order, view);
+  const served = dishesIn(order, 'served');
+  const repeat = view === 'new' && order.items.some(i => stageOf(order, i) !== 'new');
+  // New: dishes of this table already started; Ready: dishes still cooking
+  const elsewhere = view === 'new' ? dishesIn(order, 'cooking').length + dishesIn(order, 'ready').length
+    : view === 'ready' ? dishesIn(order, 'cooking').length + dishesIn(order, 'new').length : 0;
 
   const extraTables = [...new Set(order.items.map(i => i.tableNumber).filter(n => n && n !== order.tableNumber))];
   const place = order.orderType === 'takeaway'
     ? `Parcel ${order.takeawayToken || `#${order.orderNumber}`}`
     : `T${[order.tableNumber, ...extraTables].map(tableLabel).join(' + T')}`;
 
-  const updatedMins = order.lastUpdatedByWaiter ? Math.floor((Date.now() - new Date(order.lastUpdatedByWaiter).getTime()) / 60000) : null;
-
-  const dish = (item, kind) => {
-    const tappable = !item.served && Boolean(onToggleItem);
+  const dishRow = (item) => {
+    const text = (
+      <span className="kds-dish-text">
+        <span className="kds-dish-name">{item.name}</span>
+        {item.tableNumber && item.tableNumber !== order.tableNumber && <span className="kds-tag kds-tag-table">for T{tableLabel(item.tableNumber)}</span>}
+        {item.notes && <span className="kds-dish-note">{item.notes}</span>}
+      </span>
+    );
+    if (view === 'new') {
+      // New: each dish has its own Start button
+      return (
+        <div key={item._id} className={`kds-dish ${repeat ? 'added' : ''}`}>
+          <span className="kds-qty">{item.quantity}</span>
+          {text}
+          <button type="button" className="kds-start-one" disabled={busy} onClick={() => onStart(order, [item])}>Start</button>
+        </div>
+      );
+    }
+    // Cooking: tap when done. Ready: tap to undo.
+    const ready = view === 'ready';
     return (
-      <button
-        type="button"
-        key={item._id || `${item.name}-${item.batchNumber}`}
-        className={`kds-dish ${kind} ${item.ready && !item.served ? 'is-ready' : ''}`}
-        disabled={!tappable}
-        aria-pressed={tappable ? Boolean(item.ready) : undefined}
-        onClick={tappable ? () => onToggleItem(order, item) : undefined}
-      >
+      <button type="button" key={item._id} className={`kds-dish ${ready ? 'is-ready' : ''}`} aria-pressed={ready}
+        onClick={() => onToggleReady(order, item, !ready)}>
         <span className="kds-qty">{item.quantity}</span>
-        <span className="kds-dish-text">
-          <span className="kds-dish-name">{item.name}</span>
-          {item.tableNumber && item.tableNumber !== order.tableNumber && <span className="kds-tag kds-tag-table">for T{tableLabel(item.tableNumber)}</span>}
-          {item.notes && <span className="kds-dish-note">{item.notes}</span>}
-        </span>
-        {tappable && <span className="kds-check" aria-hidden="true">{item.ready ? <CheckIcon size={20} strokeWidth={3} /> : null}</span>}
+        {text}
+        <span className="kds-check" aria-hidden="true">{ready ? <CheckIcon size={20} strokeWidth={3} /> : null}</span>
       </button>
     );
   };
 
   return (
-    <article className={`kds-card g-${group} ${fresh ? 'is-fresh' : ''} ${timerLevel === 'late' && group !== 'ready' ? 'is-late' : ''}`}>
+    <article className={`kds-card g-${view} ${fresh && view === 'new' ? 'is-fresh' : ''} ${timerLevel === 'late' && view !== 'ready' ? 'is-late' : ''}`}>
       <header className="kds-card-head">
         <div className="kds-card-top">
           <span className="kds-place">{place}</span>
@@ -96,47 +101,39 @@ function KitchenCard({ order, fresh, busy, onStatusChange, onToggleItem }) {
           <span>#{order.orderNumber}</span>
           {order.waiterName && <span>· {order.waiterName}</span>}
           {order.customerCount > 0 && order.orderType !== 'takeaway' && <span>· {order.customerCount} guests</span>}
-          <span className={`kds-pill p-${group}`}>{group === 'new' ? 'New' : group === 'cooking' ? 'Cooking' : 'Ready'}</span>
+          <span className={`kds-pill p-${view}`}>{view === 'new' ? (repeat ? 'Added' : 'New') : view === 'cooking' ? 'Cooking' : 'Ready'}</span>
         </div>
         {order.shiftedFrom?.length > 0 && <div className="kds-card-note">Moved from T{order.shiftedFrom.map(tableLabel).join(', T')}</div>}
         {order.notes && <div className="kds-card-note">{order.notes}</div>}
       </header>
 
       <div className="kds-card-body">
-        {added.length > 0 && (
-          <div className="kds-section">
-            <div className="kds-section-label added">
-              + New dishes{updatedMins !== null ? ` · ${updatedMins < 1 ? 'just now' : `${updatedMins} min ago`}` : ''}
-            </div>
-            {added.map(i => dish(i, 'added'))}
-          </div>
-        )}
-        {rest.length > 0 && (
-          <div className="kds-section">
-            {added.length > 0 && <div className="kds-section-label">Earlier dishes</div>}
-            {rest.map(i => dish(i, 'normal'))}
-          </div>
-        )}
-        {served.length > 0 && (
-          <div className="kds-section">
-            <div className="kds-section-label done">Served</div>
-            {served.map(i => dish(i, 'served'))}
+        {repeat && <div className="kds-section-label added">+ Added dishes · cook these</div>}
+        {view === 'cooking' && <div className="kds-section-label">Tap a dish when it is ready</div>}
+        {dishes.map(dishRow)}
+        {elsewhere > 0 && view === 'new' && <div className="kds-served-line kds-also"><span className="kds-served-tag">In kitchen</span>{elsewhere} dish{elsewhere > 1 ? 'es' : ''} already cooking / ready</div>}
+        {served.length > 0 && view !== 'ready' && (
+          <div className="kds-served-line">
+            <span className="kds-served-tag">Served</span>
+            {served.map(i => `${i.quantity} ${i.name}`).join(' · ')}
           </div>
         )}
       </div>
 
       <footer className="kds-card-foot">
-        {group === 'new' && (
-          <button type="button" className="kds-action a-start" disabled={busy} onClick={() => onStatusChange(order, 'preparing')}>
-            <ChefHatIcon size={22} /> Start Cooking
+        {view === 'new' && (
+          <button type="button" className="kds-action a-start" disabled={busy} onClick={() => onStart(order, null)}>
+            <ChefHatIcon size={22} /> Start Cooking{dishes.length > 1 ? ` (${dishes.length})` : ''}
           </button>
         )}
-        {group === 'cooking' && (
-          <button type="button" className="kds-action a-ready" disabled={busy} onClick={() => onStatusChange(order, 'ready')}>
-            <CheckIcon size={22} strokeWidth={3} /> Ready{toServe.length > 1 ? ` (${readyCount}/${toServe.length})` : ''}
+        {view === 'cooking' && (
+          <button type="button" className="kds-action a-ready" disabled={busy} onClick={() => onReady(order, dishes)}>
+            <CheckIcon size={22} strokeWidth={3} /> All Ready{dishes.length > 1 ? ` (${dishes.length})` : ''}
           </button>
         )}
-        {group === 'ready' && <div className="kds-waiting">Ready · waiting for captain</div>}
+        {view === 'ready' && (
+          <div className="kds-waiting">{elsewhere > 0 ? `Waiting for captain · ${elsewhere} still cooking` : 'Waiting for captain'}</div>
+        )}
       </footer>
     </article>
   );
@@ -152,7 +149,7 @@ const isOpen = (o) => !['completed', 'cancelled', 'served', 'awaiting'].includes
 export default function KitchenOrders() {
   const [rawOrders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('all');
+  const [tab, setTab] = useState('new');
   const [kitchenMode, setKitchenMode] = useState('');
   const [fresh, setFresh] = useState({});
   const [busy, setBusy] = useState({});
@@ -200,7 +197,7 @@ export default function KitchenOrders() {
 
     socket.on('order-updated', (updated) => {
       if (updated.status === 'awaiting') return;
-      // A served order that gets new items comes back to the kitchen as "preparing"
+      // Added dishes come back as New (the order itself goes back to "pending")
       setOrders(prev => {
         if (!isOpen(updated)) return prev.filter(o => o._id !== updated._id);
         return prev.some(o => o._id === updated._id)
@@ -229,6 +226,14 @@ export default function KitchenOrders() {
       toast(`T${tableLabel(from)} moved to T${tableLabel(to)}`, { duration: 8000 });
     });
 
+    // The captain served dishes: they leave Ready; a fully served order leaves the screen
+    socket.on('items-served', ({ order: updated } = {}) => {
+      if (!updated) return;
+      setOrders(prev => (isOpen(updated) && updated.items.some(i => !i.served)
+        ? prev.map(o => (o._id === updated._id ? updated : o))
+        : prev.filter(o => o._id !== updated._id)));
+    });
+
     socket.on('order-status-updated', (updated) => {
       setOrders(prev => (isOpen(updated) ? prev.map(o => (o._id === updated._id ? updated : o)) : prev.filter(o => o._id !== updated._id)));
     });
@@ -245,50 +250,64 @@ export default function KitchenOrders() {
     });
 
     return () => {
-      ['new-order', 'order-updated', 'order-status-updated', 'items-cancelled', 'items-ready', 'table-shifted'].forEach(e => socket.off(e));
+      ['new-order', 'order-updated', 'order-status-updated', 'items-served', 'items-cancelled', 'items-ready', 'table-shifted'].forEach(e => socket.off(e));
     };
   }, [socket]);
 
-  // Tap a dish: tick / untick it Ready (shown at once, undone if the server says no)
-  const toggleItem = async (order, item) => {
-    const ready = !item.ready;
-    const setReady = (value) => setOrders(prev => prev.map(o => (o._id === order._id
-      ? { ...o, items: o.items.map(i => (i._id === item._id ? { ...i, ready: value } : i)) }
-      : o)));
-    setReady(ready);
+  const replace = (o) => setOrders(prev => (isOpen(o) && o.items.some(i => !i.served)
+    ? prev.map(x => (x._id === o._id ? o : x))
+    : prev.filter(x => x._id !== o._id)));
+  const withBusy = async (order, fn) => {
+    setBusy(b => ({ ...b, [order._id]: true }));
+    try { await fn(); } finally { setBusy(b => { const n = { ...b }; delete n[order._id]; return n; }); }
+  };
+  const patchItems = (order, ids, patch) => setOrders(prev => prev.map(o => (o._id === order._id
+    ? { ...o, items: o.items.map(i => (ids.has(i._id) ? { ...i, ...patch } : i)) }
+    : o)));
+
+  // New -> Cooking: one dish, or every dish not started yet (items = null)
+  const startItems = (order, items) => withBusy(order, async () => {
+    const ids = new Set((items || dishesIn(order, 'new')).map(i => i._id));
+    patchItems(order, ids, { started: true });
     try {
-      const res = await axios.post(`/api/orders/${order._id}/items-ready`, { itemIds: [item._id], ready });
-      setOrders(prev => prev.map(o => (o._id === res.data._id ? res.data : o)));
+      const res = await axios.post(`/api/orders/${order._id}/start-items`, items ? { itemIds: [...ids] } : {});
+      replace(res.data);
+      toast.success(items?.length === 1 ? `${items[0].name}: cooking` : 'Cooking started', { duration: 1500 });
     } catch (err) {
-      setReady(item.ready);
+      patchItems(order, ids, { started: false });
+      toast.error(err.response?.data?.message || 'Could not start cooking');
+    }
+  });
+
+  // Cooking <-> Ready: tick a dish done, or untick it from the Ready tab
+  const setReady = async (order, items, ready) => {
+    const ids = new Set(items.map(i => i._id));
+    patchItems(order, ids, { ready });
+    try {
+      const res = await axios.post(`/api/orders/${order._id}/items-ready`, { itemIds: [...ids], ready });
+      replace(res.data);
+      if (items.length > 1) toast.success('Marked ready', { duration: 1500 });
+    } catch (err) {
+      patchItems(order, ids, { ready: !ready });
       toast.error(err.response?.data?.message || 'Could not update the dish');
     }
   };
+  const toggleReady = (order, item, ready) => setReady(order, [item], ready);
+  const allReady = (order, items) => withBusy(order, () => setReady(order, items, true));
 
-  // One tap moves the order on; the card updates at once from the server's answer
-  const updateStatus = async (order, status) => {
-    setBusy(b => ({ ...b, [order._id]: true }));
-    try {
-      const res = await axios.put(`/api/orders/${order._id}/status`, { status });
-      setOrders(prev => (isOpen(res.data) ? prev.map(o => (o._id === res.data._id ? res.data : o)) : prev.filter(o => o._id !== res.data._id)));
-      toast.success(status === 'preparing' ? 'Cooking started' : 'Marked ready', { duration: 1500 });
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not update the order');
-    } finally {
-      setBusy(b => { const n = { ...b }; delete n[order._id]; return n; });
-    }
-  };
-
-  const counts = { all: orders.length, new: 0, cooking: 0, ready: 0 };
-  orders.forEach(o => { counts[GROUP[o.status] || 'new']++; });
-  const shown = tab === 'all' ? orders : orders.filter(o => (GROUP[o.status] || 'new') === tab);
+  // Each order shows on every tab it has dishes in
+  const counts = { new: 0, cooking: 0, ready: 0 };
+  orders.forEach(o => tabsOf(o).forEach(t => { counts[t]++; }));
+  const shown = orders.filter(o => tabsOf(o).includes(tab));
+  // A ticket just arrived on New while the cook is looking at another tab
+  const newAlert = tab !== 'new' && orders.some(o => fresh[o._id] && tabsOf(o).includes('new'));
 
   return (
     <div className="kds-page">
       <div className="kds-tabs" role="tablist">
         {TABS.map(t => (
           <button key={t.key} type="button" role="tab" aria-selected={tab === t.key}
-            className={`kds-tab tab-${t.key} ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
+            className={`kds-tab tab-${t.key} ${tab === t.key ? 'active' : ''} ${t.key === 'new' && newAlert ? 'is-alert' : ''}`} onClick={() => setTab(t.key)}>
             {t.label}<span className="kds-count">{counts[t.key]}</span>
           </button>
         ))}
@@ -312,8 +331,8 @@ export default function KitchenOrders() {
       ) : (
         <div className="kds-grid">
           {shown.map(order => (
-            <KitchenCard key={order._id} order={order} fresh={Boolean(fresh[order._id])} busy={Boolean(busy[order._id])}
-              onStatusChange={updateStatus} onToggleItem={toggleItem} />
+            <KitchenCard key={`${order._id}-${tab}`} order={order} view={tab} fresh={Boolean(fresh[order._id])} busy={Boolean(busy[order._id])}
+              onStart={startItems} onReady={allReady} onToggleReady={toggleReady} />
           ))}
         </div>
       )}

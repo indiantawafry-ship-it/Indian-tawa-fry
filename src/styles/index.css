@@ -1956,6 +1956,8 @@ font-size:1.3rem;
   background: #EDF2F7; font-size: 0.95rem; font-weight: 800;
 }
 .kds-tab.active { background: #1A202C; border-color: #1A202C; color: #fff; }
+.kds-tab.is-alert { animation: kds-tab-alert 0.9s ease-in-out infinite; border-color: #ED8936; }
+@keyframes kds-tab-alert { 0%, 100% { background: #fff; } 50% { background: #FEEBC8; } }
 .kds-tab.active .kds-count { background: rgba(255,255,255,0.18); color: #fff; }
 .kds-tab.tab-new .kds-count { background: #FEEBC8; color: #9C4221; }
 .kds-tab.tab-cooking .kds-count { background: #E9D8FD; color: #553C9A; }
@@ -2067,3 +2069,147 @@ font-size:1.3rem;
   .kds-tab { min-width: 92px; height: 48px; font-size: 0.95rem; }
   .kds-place { font-size: 1.45rem; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CAPTAIN (phone first) — same look as the kitchen display
+   ═══════════════════════════════════════════════════════════════════════════ */
+.cap-layout { min-height: 100vh; background: #EEF1F5; }
+.cap-topbar {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; gap: 12px;
+  height: 60px; padding: 0 12px;
+  background: #1A202C; color: #fff;
+}
+.cap-ready-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 42px; padding: 0 14px; border-radius: 21px; border: none;
+  background: rgba(255,255,255,0.1); color: #CBD5E0; font-weight: 800; font-size: 0.95rem; cursor: pointer;
+}
+.cap-ready-btn.has-ready { background: #38A169; color: #fff; animation: cap-pulse 1.4s ease-in-out infinite; }
+@keyframes cap-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(56,161,105,0.6); } 50% { box-shadow: 0 0 0 8px rgba(56,161,105,0); } }
+.cap-main { min-height: calc(100vh - 60px); }
+
+.cap-bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+  display: flex; background: #fff; border-top: 1px solid #DDE2EA;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 16px rgba(26,32,44,0.06);
+}
+.cap-nav-btn {
+  flex: 1; height: 58px; border: none; background: none; border-radius: 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  color: #718096; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+}
+.cap-nav-btn.active { color: #FF6B35; background: #FFF3EE; }
+.cap-nav-icon { position: relative; display: inline-flex; }
+.cap-nav-badge {
+  position: absolute; top: -6px; right: -14px; min-width: 22px; height: 22px; padding: 0 6px;
+  border-radius: 11px; background: #38A169; color: #fff; font-size: 0.75rem; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; border: 2px solid #fff;
+}
+
+/* The captain pages inside the new frame */
+.cap-main .page-header { position: static; }
+.cap-page { padding: 14px 14px 20px; max-width: 1200px; margin: 0 auto; }
+.cap-page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.cap-page-head h1 { font-size: 1.5rem; font-weight: 800; color: #1A202C; }
+.cap-scope { display: inline-flex; background: #fff; border: 2px solid #D5DBE5; border-radius: 14px; padding: 3px; gap: 3px; }
+.cap-scope button {
+  height: 42px; padding: 0 14px; border: none; border-radius: 11px; background: none;
+  font-weight: 700; color: #4A5568; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+}
+.cap-scope button span { background: #EDF2F7; border-radius: 10px; padding: 1px 8px; font-size: 0.8rem; }
+.cap-scope button.active { background: #1A202C; color: #fff; }
+.cap-scope button.active span { background: rgba(255,255,255,0.2); }
+
+.cap-section { margin-bottom: 22px; }
+.cap-section-title { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; font-weight: 800; color: #2D3748; margin: 0 2px 10px; }
+.cap-section-title.ready { color: #276749; }
+.cap-count { background: #38A169; color: #fff; border-radius: 12px; padding: 1px 10px; font-size: 0.85rem; }
+.cap-count.muted { background: #E2E8F0; color: #4A5568; }
+.cap-muted { color: #718096; font-size: 0.9rem; }
+
+.cap-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+.cap-card { background: #fff; border-radius: 16px; border: 2px solid #E2E8F0; box-shadow: 0 2px 8px rgba(26,32,44,0.06); overflow: hidden; }
+.cap-card-ready { border-color: #48BB78; box-shadow: 0 0 0 3px rgba(72,187,120,0.15), 0 2px 8px rgba(26,32,44,0.06); }
+.cap-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 12px 14px 8px; }
+.cap-card-ready .cap-card-head { background: #F0FFF4; }
+.cap-place { font-size: 1.45rem; font-weight: 900; color: #1A202C; }
+.cap-meta { font-size: 0.82rem; color: #718096; font-weight: 600; text-align: right; }
+
+.cap-progress { display: flex; height: 6px; margin: 0 14px 6px; border-radius: 3px; background: #EDF2F7; overflow: hidden; }
+.cap-progress .served { background: #A0AEC0; }
+.cap-progress .ready { background: #38A169; }
+
+.cap-dishes { padding: 6px 10px; display: flex; flex-direction: column; gap: 8px; }
+.cap-dishes.compact { gap: 4px; }
+.cap-dish { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 8px; border-radius: 12px; background: #F7FAFC; }
+.cap-dishes.compact .cap-dish { min-height: 40px; background: none; padding: 4px 4px; border-bottom: 1px solid #EDF2F7; border-radius: 0; }
+.cap-dishes.compact .cap-dish:last-child { border-bottom: none; }
+.cap-dish.is-ready { background: #F0FFF4; border: 2px solid #9AE6B4; }
+.cap-qty {
+  flex: 0 0 auto; min-width: 36px; height: 34px; padding: 0 6px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #2D3748; color: #fff; font-weight: 900; font-size: 1.05rem;
+}
+.cap-dishes.compact .cap-qty { min-width: 30px; height: 28px; font-size: 0.9rem; }
+.cap-dish.is-ready .cap-qty { background: #38A169; }
+.cap-dish.s-served .cap-dish-name { color: #A0AEC0; text-decoration: line-through; }
+.cap-dish.s-served .cap-qty { background: #CBD5E0; }
+.cap-dish-name { flex: 1; min-width: 0; font-weight: 700; color: #1A202C; line-height: 1.25; display: flex; flex-direction: column; }
+.cap-for, .cap-note { font-style: normal; font-size: 0.78rem; font-weight: 700; color: #C05621; }
+.cap-note { font-style: italic; color: #B7791F; }
+.cap-state { flex: 0 0 auto; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; padding: 3px 8px; border-radius: 999px; }
+.cap-state.st-cooking { background: #E9D8FD; color: #553C9A; }
+.cap-state.st-ready { background: #38A169; color: #fff; }
+.cap-state.st-served { background: #EDF2F7; color: #718096; }
+
+.cap-serve-btn {
+  flex: 0 0 auto; height: 44px; padding: 0 16px; border: none; border-radius: 12px;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: #2F855A; color: #fff; font-weight: 800; font-size: 0.98rem; cursor: pointer; touch-action: manipulation;
+}
+.cap-serve-btn:active { background: #276749; }
+.cap-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px 14px; }
+.cap-serve-all {
+  flex: 1; height: 50px; border: none; border-radius: 12px; background: #276749; color: #fff;
+  font-weight: 800; font-size: 1.02rem; cursor: pointer;
+}
+.cap-total { color: #FF6B35; font-size: 1.1rem; }
+.cap-empty { text-align: center; padding: 70px 20px; color: #718096; }
+.cap-empty h2 { margin-top: 12px; font-weight: 800; color: #2D3748; font-family: Inter, sans-serif; }
+
+/* Table cards: food waiting at the kitchen */
+.wt-card-ready {
+  margin-top: 6px; padding: 3px 8px; border-radius: 8px; font-size: 0.78rem; font-weight: 800;
+  background: #38A169; color: #fff; animation: cap-pulse 1.4s ease-in-out infinite;
+}
+.wt-card-cooking { margin-top: 6px; padding: 3px 8px; border-radius: 8px; font-size: 0.75rem; font-weight: 700; background: #E9D8FD; color: #553C9A; }
+
+@media (min-width: 900px) {
+  .cap-bottom-nav { left: 50%; right: auto; transform: translateX(-50%); bottom: 14px; width: 360px; border-radius: 18px; border: 1px solid #DDE2EA; }
+}
+
+/* Kitchen card: dishes already served, as one short line */
+.kds-served-line {
+  margin: 8px 4px 4px; padding: 8px 10px; border-radius: 10px;
+  background: #F7FAFC; color: #A0AEC0; font-size: 0.86rem; font-weight: 600; line-height: 1.4;
+  text-decoration: line-through; text-decoration-color: #CBD5E0;
+}
+.kds-served-tag {
+  display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 6px;
+  background: #E2E8F0; color: #4A5568; font-size: 0.7rem; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.05em; text-decoration: none;
+}
+
+/* Kitchen: per-dish Start on the New tab */
+div.kds-dish { cursor: default; }
+.kds-start-one {
+  flex: 0 0 auto; height: 42px; padding: 0 16px; border-radius: 11px; border: none;
+  background: #DD6B20; color: #fff; font-size: 0.98rem; font-weight: 800; cursor: pointer;
+  touch-action: manipulation;
+}
+.kds-start-one:active { background: #C05621; }
+.kds-start-one:disabled { opacity: 0.6; cursor: wait; }
+.kds-served-line.kds-also { text-decoration: none; color: #718096; }
+.cap-state.st-sent { background: #FEEBC8; color: #9C4221; }

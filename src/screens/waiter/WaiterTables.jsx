@@ -10,6 +10,7 @@ import TableSectionSelect, { useTableSection } from '../../components/shared/Tab
 import MergeTablesModal from '../../components/shared/MergeTablesModal';
 import ShiftTableModal from '../../components/shared/ShiftTableModal';
 import { TABLE_SECTIONS, sectionLabel, tableLabel } from '../../lib/tables';
+import { readyDishes, useCaptainOrders } from './WaiterLayout';
 
 export default function WaiterTables() {
   const [tables, setTables] = useState([]);
@@ -23,6 +24,14 @@ export default function WaiterTables() {
   const [showMerge, setShowMerge] = useState(false);
   const [showShift, setShowShift] = useState(false);
   const socket = useSocket();
+  const { orders } = useCaptainOrders();
+  // Dishes waiting at the kitchen for each table, and dishes still cooking
+  const kitchenOf = (tableNumber) => {
+    const o = orders.find(x => x.orderType !== 'takeaway' && (x.tableNumber === tableNumber || (x.joinedTables || []).includes(tableNumber)));
+    if (!o) return { ready: 0, cooking: 0 };
+    const mine = (i) => !i.tableNumber || i.tableNumber === tableNumber || o.tableNumber === tableNumber;
+    return { ready: readyDishes(o).filter(mine).length, cooking: o.items.filter(i => !i.served && !i.ready && mine(i)).length };
+  };
 
   const load = async () => {
     try {
@@ -110,8 +119,8 @@ export default function WaiterTables() {
       <div className="page-body">
         {/* ── Hint bar ── */}
         <div className="wt-hint">
-          Tap a <strong style={{ color: '#276749' }}>green</strong> table to start an order &nbsp;·&nbsp;
-          tap an <strong style={{ color: '#c05621' }}>orange</strong> table to add items
+          <strong style={{ color: '#276749' }}>Green</strong> = free, tap to order &nbsp;·&nbsp;
+          <strong style={{ color: '#c05621' }}>Orange</strong> = busy, tap to add dishes
         </div>
 
         {/* ── Loading ── */}
@@ -130,6 +139,7 @@ export default function WaiterTables() {
               const shownStatus = mainOf ? (mainOf.status === 'occupied' ? 'occupied' : 'reserved') : t.status;
               const cfg = statusConfig[shownStatus] || statusConfig.reserved;
               const clickable = !t.mergedInto || Boolean(mainOf);
+              const kitchen = kitchenOf(t.tableNumber);
               return (
                 <button
                   key={t._id}
@@ -168,6 +178,13 @@ export default function WaiterTables() {
 
                   {t.mergedInto && (
                     <div className="wt-card-guests" style={{ background: '#FEFCBF', color: '#744210', fontWeight: 800 }}>Joined with T{tableLabel(t.mergedInto)}</div>
+                  )}
+
+                  {kitchen.ready > 0 && (
+                    <div className="wt-card-ready">{kitchen.ready} ready to serve</div>
+                  )}
+                  {kitchen.ready === 0 && kitchen.cooking > 0 && (
+                    <div className="wt-card-cooking">{kitchen.cooking} cooking</div>
                   )}
 
                   {t.billRequested && (

@@ -132,6 +132,12 @@ export const POST = route(async (req) => {
   await queueKot(restaurantId, order, result.created ? { kind: 'new' } : { kind: 'additional', batch: order.batchCount || 1 });
 
   if (!result.created) {
+    // More dishes for a running order (even one already served): it goes back to the kitchen as a
+    // New ticket, so the chef taps Start Cooking for the added dishes like for any new order.
+    if (order.status !== 'pending') {
+      await rpc('update_order_status', { p_order_id: order._id, p_restaurant_id: restaurantId, p_status: 'pending' });
+      order = (await getOrder(result.order_id, restaurantId))!;
+    }
     await broadcast([...orderMessages('order-updated', order), staffMessage(restaurantId, 'table-updated')]);
     return json(order, 200);
   }
