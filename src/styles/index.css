@@ -2295,3 +2295,34 @@ div.kds-dish { cursor: default; }
 }
 .rs-serve:active { background: #276749; transform: scale(0.99); }
 .rs-serve:disabled { opacity: 0.6; cursor: wait; }
+
+/* Captain My Orders: two sections */
+.wo-tabs {
+  display: flex; gap: 8px; padding: 10px 16px; background: #fff;
+  border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20;
+}
+.cap-main .wo-tabs { top: 60px; }
+.wo-tab {
+  flex: 1; min-height: 48px; border-radius: 12px; border: 2px solid #E2E8F0; background: #fff;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 0.98rem; font-weight: 800; color: #4A5568; cursor: pointer;
+}
+.wo-tab.active { background: #1A202C; border-color: #1A202C; color: #fff; }
+.wo-tab-count { min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; background: #EDF2F7; color: #2D3748; font-size: 0.85rem; }
+.wo-tab.active .wo-tab-count { background: rgba(255,255,255,0.2); color: #fff; }
+.wo-tab-ready .wo-tab-count { background: #C6F6D5; color: #22543D; }
+.wo-tab-ready.active { background: #2F855A; border-color: #2F855A; }
+.wo-tab-ready.has-ready { border-color: #48BB78; color: #22543D; animation: cap-pulse 1.4s ease-in-out infinite; }
+
+/* Ready Orders: food-ready notifications */
+.rs-note { border: 2px solid #9AE6B4; }
+.rs-note-top { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 800; color: #2F855A; margin-bottom: 4px; }
+.rs-note-top .rs-order { margin-left: auto; }
+.rs-note .rs-place { margin-bottom: 6px; }
+.rs-serve-sub { text-align: center; font-size: 0.8rem; color: #718096; margin-top: 6px; }
+.wo-tab { white-space: nowrap; padding: 0 8px; gap: 6px; }
+@media (max-width: 420px) {
+  .wo-tabs { padding: 8px 10px; gap: 6px; }
+  .wo-tab { font-size: 0.88rem; }
+  .wo-tab svg { width: 16px; height: 16px; }
+}

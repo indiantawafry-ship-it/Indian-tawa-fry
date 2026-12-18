@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { useSocket } from '../../context/SocketContext';
-import { CheckIcon, ClipboardListIcon, XIcon } from 'lucide-react';
+import { BellRingIcon, CheckIcon, ClipboardListIcon, XIcon } from 'lucide-react';
 import { tableLabel } from '@/lib/tables';
 
 const STATUS_COLORS = {
@@ -76,6 +76,8 @@ export default function WaiterOrders() {
   const readyOrders = orders.filter(o => readyOf(o).length > 0);
   const readyDishCount = readyOrders.reduce((n, o) => n + readyOf(o).reduce((m, i) => m + i.quantity, 0), 0);
   const [serving, setServing] = useState({});
+  // Two sections: the order list, and the food-ready notifications
+  const [view, setView] = useState('orders');
 
   // Served: marks just the ready dishes of this table as served
   const serveReady = async (o) => {
@@ -101,15 +103,71 @@ export default function WaiterOrders() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="text-sm text-muted">{orders.length} active</span>
           {readyDishCount > 0 && (
-            <span className="wo-ready-pill">
+            <button type="button" className="wo-ready-pill" style={{ border: 'none', cursor: 'pointer' }} onClick={() => setView('ready')}>
               {readyDishCount} ready!
-            </span>
+            </button>
           )}
         </div>
       </div>
 
+      {/* ── Two sections ── */}
+      <div className="wo-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={view === 'orders'} className={`wo-tab ${view === 'orders' ? 'active' : ''}`} onClick={() => setView('orders')}>
+          <ClipboardListIcon size={18} /> My Orders <span className="wo-tab-count">{orders.length}</span>
+        </button>
+        <button type="button" role="tab" aria-selected={view === 'ready'}
+          className={`wo-tab wo-tab-ready ${view === 'ready' ? 'active' : ''} ${readyDishCount > 0 && view !== 'ready' ? 'has-ready' : ''}`} onClick={() => setView('ready')}>
+          <BellRingIcon size={18} /> Ready Orders <span className="wo-tab-count">{readyDishCount}</span>
+        </button>
+      </div>
+
       <div className="page-body">
-        {loading ? (
+        {view === 'ready' ? (
+          readyOrders.length === 0 ? (
+            <div className="empty-state card">
+              <div className="icon"><BellRingIcon size={40} strokeWidth={1.5} /></div>
+              <p style={{ fontWeight: 600, marginBottom: 4 }}>No food ready right now</p>
+              <p className="text-sm text-muted">When the kitchen finishes a dish, it shows up here.</p>
+            </div>
+          ) : (
+            <div className="rs-grid">
+              {readyOrders.map(o => {
+                const dishes = readyOf(o);
+                const qty = dishes.reduce((n, i) => n + i.quantity, 0);
+                const inKitchen = o.items.filter(i => !i.served && !i.ready).length;
+                const readyAt = Math.max(...dishes.map(i => (i.readyAt ? new Date(i.readyAt).getTime() : 0)));
+                const mins = readyAt ? Math.max(0, Math.floor((Date.now() - readyAt) / 60000)) : null;
+                return (
+                  <div key={o._id} className="rs-card rs-note">
+                    <div className="rs-note-top">
+                      <BellRingIcon size={18} />
+                      <span>Food ready{mins !== null ? ` · ${mins < 1 ? 'just now' : `${mins} min ago`}` : ''}</span>
+                      <span className="rs-order">#{o.orderNumber}</span>
+                    </div>
+                    <div className="rs-place">{placeOf(o)}</div>
+                    <ul className="rs-dishes">
+                      {dishes.map(i => (
+                        <li key={i._id}>
+                          <span className="rs-qty">{i.quantity}×</span>
+                          <span className="rs-name">
+                            {i.name}
+                            {i.tableNumber && i.tableNumber !== o.tableNumber && <em> · for T{tableLabel(i.tableNumber)}</em>}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    {inKitchen > 0 && <div className="rs-more">{inKitchen} more {inKitchen === 1 ? 'dish' : 'dishes'} still in the kitchen</div>}
+                    <button type="button" className="rs-serve" disabled={Boolean(serving[o._id])} onClick={() => serveReady(o)}>
+                      <CheckIcon size={22} strokeWidth={3} />
+                      {serving[o._id] ? 'Serving…' : `Click to serve · ${placeOf(o)}`}
+                    </button>
+                    <div className="rs-serve-sub">{qty} {qty === 1 ? 'dish' : 'dishes'} to take to {o.orderType === 'takeaway' ? 'the counter' : 'the table'}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : loading ? (
           <div className="loading-center"><div className="spinner" /></div>
         ) : orders.length === 0 ? (
           <div className="empty-state card">
@@ -119,47 +177,6 @@ export default function WaiterOrders() {
           </div>
         ) : (
           <>
-            {/* ── Ready to Serve: one card per table, the ready dishes, one big Served button ── */}
-            {readyOrders.length > 0 && (
-              <section className="rs-section" aria-label="Ready to serve">
-                <div className="rs-title">
-                  <span>Ready to Serve</span>
-                  <span className="rs-title-count">{readyDishCount}</span>
-                </div>
-                <div className="rs-grid">
-                  {readyOrders.map(o => {
-                    const dishes = readyOf(o);
-                    const qty = dishes.reduce((n, i) => n + i.quantity, 0);
-                    const inKitchen = o.items.filter(i => !i.served && !i.ready).length;
-                    return (
-                      <div key={o._id} className="rs-card">
-                        <div className="rs-card-head">
-                          <span className="rs-place">{placeOf(o)}</span>
-                          <span className="rs-order">#{o.orderNumber}</span>
-                        </div>
-                        <ul className="rs-dishes">
-                          {dishes.map(i => (
-                            <li key={i._id}>
-                              <span className="rs-qty">{i.quantity}×</span>
-                              <span className="rs-name">
-                                {i.name}
-                                {i.tableNumber && i.tableNumber !== o.tableNumber && <em> · for T{tableLabel(i.tableNumber)}</em>}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                        {inKitchen > 0 && <div className="rs-more">{inKitchen} more {inKitchen === 1 ? 'dish' : 'dishes'} still in the kitchen</div>}
-                        <button type="button" className="rs-serve" disabled={Boolean(serving[o._id])} onClick={() => serveReady(o)}>
-                          <CheckIcon size={22} strokeWidth={3} />
-                          {serving[o._id] ? 'Serving…' : `Served · ${qty} ${qty === 1 ? 'dish' : 'dishes'}`}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-
             {/* ── Orders list + desktop side panel ── */}
             <div className="wo-layout" style={{ gridTemplateColumns: selected ? '1fr 340px' : '1fr' }}>
 
