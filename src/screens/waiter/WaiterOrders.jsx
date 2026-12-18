@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
-import { CheckIcon, ClipboardListIcon } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import toast from 'react-hot-toast';
+import { useSocket } from '../../context/SocketContext';
+import { CheckIcon, ClipboardListIcon, XIcon } from 'lucide-react';
 import { tableLabel } from '@/lib/tables';
-import { readyDishes, useCaptainOrders } from './WaiterLayout';
-
-// Captain "My Orders": the ready food first (dish by dish, with Serve buttons), then every
-// running order with each dish coloured by where it is: Waiting, Cooking, Ready or Served.
 
 const STATUS_COLORS = {
   awaiting:  'badge-red',
@@ -18,32 +17,81 @@ const STATUS_COLORS = {
   completed: 'badge-gray',
   cancelled: 'badge-red',
 };
-const STATUS_LABEL = { pending: 'New', accepted: 'New', preparing: 'Cooking', ready: 'Ready', served: 'Served' };
-
-// Waiting = in the kitchen's New tab; Cooking = the kitchen started it
-const isStarted = (o, i) => (i.started ?? (i.ready || !['pending', 'accepted'].includes(o.status)));
-const dishState = (o, i) => (i.served ? 'served' : i.ready ? 'ready' : isStarted(o, i) ? 'cooking' : 'waiting');
-const STATE = {
-  ready:   { label: 'Ready',   order: 0 },
-  cooking: { label: 'Cooking', order: 1 },
-  waiting: { label: 'Waiting', order: 2 },
-  served:  { label: 'Served',  order: 3 },
-};
 
 const placeOf = (o) => (o.orderType === 'takeaway'
   ? `Parcel${o.takeawayToken ? ` ${o.takeawayToken}` : ''}`
   : `T${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + T')}`);
-const fmt = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
 export default function WaiterOrders() {
-  const { orders, loading, serveItems } = useCaptainOrders();
-  const [openId, setOpenId] = useState(null);
+  const [orders, setOrders]     = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [loading, setLoading]   = useState(true);
+  const socket = useSocket();
 
-  const readyOrders = orders.filter(o => readyDishes(o).length > 0);
-  const readyTotal = readyOrders.reduce((n, o) => n + readyDishes(o).length, 0);
-  // Tables with food waiting at the kitchen first, then the newest
-  const sorted = [...orders].sort((a, b) =>
-    (readyDishes(b).length > 0) - (readyDishes(a).length > 0) || new Date(b.createdAt) - new Date(a.createdAt));
+  const load = async () => {
+    try {
+      const res = await axios.get('/api/orders?active=true');
+      setOrders(res.data);
+    } catch {
+      toast.error('Could not load orders');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+    socket.on('order-status-updated', (updated) => {
+      setOrders(prev => prev.map(o => o._id === updated._id ? updated : o));
+      if (selected?._id === updated._id) setSelected(updated);
+      // (the dish-ready alert already tells the captain what is ready)
+    });
+    // The kitchen ticked a dish Ready: show it on the order straight away
+    const onItemsReady = ({ order: updated } = {}) => {
+      if (!updated) return;
+      setOrders(prev => prev.map(o => o._id === updated._id ? updated : o));
+      if (selected?._id === updated._id) setSelected(updated);
+    };
+    socket.on('items-ready', onItemsReady);
+    socket.on('table-shifted', onItemsReady); // the order moved to another table
+    socket.on('items-served', onItemsReady); // dishes served (here or by another captain)
+    return () => { socket.off('order-status-updated'); socket.off('items-ready', onItemsReady); socket.off('table-shifted', onItemsReady); socket.off('items-served', onItemsReady); };
+  }, [socket, selected]);
+
+  const markServed = async (id) => {
+    try {
+      await axios.put(`/api/orders/${id}/status`, { status: 'served' });
+      toast.success('Marked as served');
+      setSelected(null);
+      load();
+    } catch {
+      toast.error('Could not update order');
+    }
+  };
+
+  // Ready to Serve: dishes the kitchen finished that haven't gone to the table yet
+  const readyOf = (o) => o.items.filter(i => i.ready && !i.served);
+  const readyOrders = orders.filter(o => readyOf(o).length > 0);
+  const readyDishCount = readyOrders.reduce((n, o) => n + readyOf(o).reduce((m, i) => m + i.quantity, 0), 0);
+  const [serving, setServing] = useState({});
+
+  // Served: marks just the ready dishes of this table as served
+  const serveReady = async (o) => {
+    const dishes = readyOf(o);
+    setServing(s => ({ ...s, [o._id]: true }));
+    try {
+      const res = await axios.post(`/api/orders/${o._id}/serve-items`, { itemIds: dishes.map(i => i._id) });
+      setOrders(prev => prev.map(x => (x._id === res.data._id ? res.data : x)));
+      toast.success(`${placeOf(o)} served`, { duration: 2000 });
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not mark as served');
+    } finally {
+      setServing(s => { const n = { ...s }; delete n[o._id]; return n; });
+    }
+  };
+  const fmt = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
   return (
     <div>
@@ -52,7 +100,11 @@ export default function WaiterOrders() {
         <h1>My Orders</h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="text-sm text-muted">{orders.length} active</span>
-          {readyTotal > 0 && <span className="wo-ready-pill">{readyTotal} {readyTotal === 1 ? 'dish' : 'dishes'} ready!</span>}
+          {readyDishCount > 0 && (
+            <span className="wo-ready-pill">
+              {readyDishCount} ready!
+            </span>
+          )}
         </div>
       </div>
 
@@ -67,122 +119,188 @@ export default function WaiterOrders() {
           </div>
         ) : (
           <>
-            {/* ── Ready to serve: the actual dishes, per table ── */}
+            {/* ── Ready to Serve: one card per table, the ready dishes, one big Served button ── */}
             {readyOrders.length > 0 && (
-              <div className="wo-ready-banner">
-                <div className="wo-ready-title">Ready to Serve · pick up from the kitchen</div>
-                {readyOrders.map(o => {
-                  const ready = readyDishes(o);
-                  const stillCooking = o.items.filter(i => !i.served && !i.ready).length;
-                  return (
-                    <div key={o._id} className="wo-ready-table">
-                      <div className="wo-ready-head">
-                        <span className="wo-ready-place">{placeOf(o)}</span>
-                        <span className="text-sm text-muted">#{o.orderNumber}{stillCooking > 0 ? ` · ${stillCooking} still in kitchen` : ''}</span>
-                      </div>
-                      {ready.map(i => (
-                        <div key={i._id} className="wo-ready-dish">
-                          <span className="wo-ready-qty">{i.quantity}</span>
-                          <span className="wo-ready-name">
-                            {i.name}
-                            {i.tableNumber && i.tableNumber !== o.tableNumber && <span className="wo-for">for T{tableLabel(i.tableNumber)}</span>}
-                            {i.notes && <span className="wo-note">{i.notes}</span>}
-                          </span>
-                          <button type="button" className="btn btn-success wo-serve-one" onClick={() => serveItems(o, [i])}>
-                            <CheckIcon size={16} strokeWidth={3} /> Serve
-                          </button>
+              <section className="rs-section" aria-label="Ready to serve">
+                <div className="rs-title">
+                  <span>Ready to Serve</span>
+                  <span className="rs-title-count">{readyDishCount}</span>
+                </div>
+                <div className="rs-grid">
+                  {readyOrders.map(o => {
+                    const dishes = readyOf(o);
+                    const qty = dishes.reduce((n, i) => n + i.quantity, 0);
+                    const inKitchen = o.items.filter(i => !i.served && !i.ready).length;
+                    return (
+                      <div key={o._id} className="rs-card">
+                        <div className="rs-card-head">
+                          <span className="rs-place">{placeOf(o)}</span>
+                          <span className="rs-order">#{o.orderNumber}</span>
                         </div>
-                      ))}
-                      {ready.length > 1 && (
-                        <button type="button" className="btn btn-success wo-serve-btn wo-serve-all" onClick={() => serveItems(o, ready)}>
-                          Serve all {ready.length} dishes
+                        <ul className="rs-dishes">
+                          {dishes.map(i => (
+                            <li key={i._id}>
+                              <span className="rs-qty">{i.quantity}×</span>
+                              <span className="rs-name">
+                                {i.name}
+                                {i.tableNumber && i.tableNumber !== o.tableNumber && <em> · for T{tableLabel(i.tableNumber)}</em>}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        {inKitchen > 0 && <div className="rs-more">{inKitchen} more {inKitchen === 1 ? 'dish' : 'dishes'} still in the kitchen</div>}
+                        <button type="button" className="rs-serve" disabled={Boolean(serving[o._id])} onClick={() => serveReady(o)}>
+                          <CheckIcon size={22} strokeWidth={3} />
+                          {serving[o._id] ? 'Serving…' : `Served · ${qty} ${qty === 1 ? 'dish' : 'dishes'}`}
                         </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
             )}
 
-            {/* ── All running orders ── */}
-            <div className="wo-cards">
-              {sorted.map(o => {
-                const counts = { ready: 0, cooking: 0, waiting: 0, served: 0 };
-                o.items.forEach(i => { counts[dishState(o, i)] += 1; });
-                const dishes = [...o.items].sort((a, b) => STATE[dishState(o, a)].order - STATE[dishState(o, b)].order);
-                const open = openId === o._id;
-                return (
-                  <div key={o._id}
-                    className={`wo-card${counts.ready ? ' wo-card-has-ready' : ''}${open ? ' wo-card-selected' : ''}`}
-                    onClick={() => setOpenId(open ? null : o._id)}
-                    role="button" tabIndex={0}
-                    onKeyDown={e => e.key === 'Enter' && setOpenId(open ? null : o._id)}>
+            {/* ── Orders list + desktop side panel ── */}
+            <div className="wo-layout" style={{ gridTemplateColumns: selected ? '1fr 340px' : '1fr' }}>
 
+              {/* Cards column */}
+              <div className="wo-cards">
+                {orders.map(o => (
+                  <div
+                    key={o._id}
+                    className={`wo-card${selected?._id === o._id ? ' wo-card-selected' : ''}`}
+                    onClick={() => setSelected(selected?._id === o._id ? null : o)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={e => e.key === 'Enter' && setSelected(selected?._id === o._id ? null : o)}
+                  >
+                    {/* Top row */}
                     <div className="wo-card-top">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span className="wo-order-num">#{o.orderNumber}</span>
-                        <span className="wo-table-chip">{placeOf(o)}</span>
+                        <span className="wo-table-chip">{o.orderType === 'takeaway' ? `Parcel ${o.takeawayToken ? `(${o.takeawayToken})` : ''}` : `T${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + T')}`}</span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span className={`badge ${STATUS_COLORS[o.status]}`}>{STATUS_LABEL[o.status] || o.status}</span>
+                        <span className={`badge ${STATUS_COLORS[o.status]}`}>
+                          {o.status}
+                        </span>
                         <strong style={{ color: '#FF6B35' }}>₹{o.totalAmount}</strong>
                       </div>
                     </div>
 
-                    {/* How many dishes are where */}
-                    <div className="wo-counts">
-                      {['ready', 'cooking', 'waiting', 'served'].filter(s => counts[s]).map(s => (
-                        <span key={s} className={`wo-count c-${s}`}>{counts[s]} {STATE[s].label}</span>
-                      ))}
+                    {/* Items preview */}
+                    <div className="wo-card-items">
+                      {o.items.slice(0, 3).map(i => `${i.name} ×${i.quantity}`).join(' · ')}
+                      {o.items.length > 3 && ` +${o.items.length - 3} more`}
                     </div>
 
-                    {/* Every dish, coloured by state (ready first) */}
-                    <div className="wo-dish-chips">
-                      {(open ? dishes : dishes.slice(0, 6)).map(i => (
-                        <span key={i._id} className={`wo-chip c-${dishState(o, i)}`}>
-                          {i.quantity} × {i.name}
-                        </span>
-                      ))}
-                      {!open && dishes.length > 6 && <span className="wo-chip c-more">+{dishes.length - 6} more</span>}
-                    </div>
-
+                    {/* Footer */}
                     <div className="wo-card-foot">
                       <span className="text-sm text-muted">{fmt(o.createdAt)}</span>
-                      {o.customerCount > 0 && o.orderType !== 'takeaway' && (
+                      {o.customerCount > 0 && (
                         <span className="text-sm text-muted">{o.customerCount} {o.customerCount === 1 ? 'guest' : 'guests'}</span>
                       )}
-                      <span className="wo-collapse-hint">{open ? '▲ Less' : '▼ Details'}</span>
+                      {/* Mobile-only: inline expand detail */}
+                      {selected?._id === o._id && (
+                        <span className="wo-collapse-hint">▲ Hide</span>
+                      )}
                     </div>
 
-                    {open && (
+                    {/* Inline expanded detail — only on mobile */}
+                    {selected?._id === o._id && (
                       <div className="wo-inline-detail" onClick={e => e.stopPropagation()}>
                         <hr className="wo-hr" />
-                        {dishes.map(i => {
-                          const s = dishState(o, i);
-                          return (
-                            <div key={i._id} className="wo-detail-item">
-                              <div style={{ flex: 1 }}>
-                                <div style={{ fontWeight: 600, fontSize: 13 }}>
-                                  {i.name}
-                                  {i.tableNumber && i.tableNumber !== o.tableNumber && <span className="wo-for">for T{tableLabel(i.tableNumber)}</span>}
-                                </div>
-                                {i.notes && <div style={{ fontSize: 11, color: '#FF6B35', fontStyle: 'italic' }}>{i.notes}</div>}
-                              </div>
-                              <span className={`wo-state c-${s}`}>{STATE[s].label}</span>
-                              <span style={{ fontSize: 13, color: '#718096' }}>×{i.quantity}</span>
-                              <strong style={{ fontSize: 13, color: '#FF6B35' }}>₹{i.price * i.quantity}</strong>
+                        <div className="wo-detail-meta">
+                          <div className="wo-detail-row">
+                            <span className="text-muted">Status</span>
+                            <span className={`badge ${STATUS_COLORS[o.status]}`}>{o.status}</span>
+                          </div>
+                          <div className="wo-detail-row">
+                            <span className="text-muted">Guests</span>
+                            <span>{o.customerCount}</span>
+                          </div>
+                        </div>
+                        {o.items.map((item, i) => (
+                          <div key={i} className="wo-detail-item">
+                            <div style={{ flex: 1 }}>
+                              <div style={{ fontWeight: 600, fontSize: 13 }}>{item.name}{item.tableNumber && item.tableNumber !== o.tableNumber && (<span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: '#fff', background: '#C05621', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>for T{tableLabel(item.tableNumber)}</span>)}{item.ready && !item.served && (<span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 800, color: '#fff', background: '#38A169', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>✅ Ready</span>)}</div>
+                              {item.notes && (
+                                <div style={{ fontSize: 11, color: '#FF6B35', fontStyle: 'italic' }}>{item.notes}</div>
+                              )}
                             </div>
-                          );
-                        })}
+                            <span style={{ fontSize: 13, color: '#718096' }}>×{item.quantity}</span>
+                            <strong style={{ fontSize: 13, color: '#FF6B35' }}>₹{item.price * item.quantity}</strong>
+                          </div>
+                        ))}
                         <div className="wo-detail-total">
                           <span>Total</span>
                           <strong style={{ color: '#FF6B35' }}>₹{o.totalAmount}</strong>
                         </div>
+                        {o.status === 'ready' && (
+                          <button
+                            className="btn btn-success"
+                            style={{ width: '100%', minHeight: 48, marginTop: 8, fontSize: 15 }}
+                            onClick={() => markServed(o._id)}
+                          >
+                            Mark as Served
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
-                );
-              })}
+                ))}
+              </div>
+
+              {/* Desktop side detail panel */}
+              {selected && (
+                <div className="card wo-side-panel">
+                  <div className="flex-between" style={{ marginBottom: 16 }}>
+                    <h3 style={{ fontFamily: 'Inter', fontWeight: 700, fontSize: '1rem' }}>
+                      Order #{selected.orderNumber}
+                    </h3>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}><XIcon size={16} /></button>
+                  </div>
+                  <div style={{ marginBottom: 12 }}>
+                    <div className="flex-between text-sm" style={{ marginBottom: 6 }}>
+                      <span className="text-muted">Table</span><strong>T{tableLabel(selected.tableNumber)}</strong>
+                    </div>
+                    <div className="flex-between text-sm" style={{ marginBottom: 6 }}>
+                      <span className="text-muted">Guests</span><span>{selected.customerCount}</span>
+                    </div>
+                    <div className="flex-between text-sm">
+                      <span className="text-muted">Status</span>
+                      <span className={`badge ${STATUS_COLORS[selected.status]}`}>{selected.status}</span>
+                    </div>
+                  </div>
+                  <hr style={{ borderColor: '#E2E8F0', margin: '14px 0' }} />
+                  {selected.items.map((item, i) => (
+                    <div key={i} className="cart-item">
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>{item.name}{item.tableNumber && item.tableNumber !== selected.tableNumber && (<span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: '#fff', background: '#C05621', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>for T{tableLabel(item.tableNumber)}</span>)}{item.ready && !item.served && (<span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 800, color: '#fff', background: '#38A169', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>✅ Ready</span>)}</div>
+                        {item.notes && (
+                          <div style={{ fontSize: 11, color: '#FF6B35', fontStyle: 'italic' }}>{item.notes}</div>
+                        )}
+                      </div>
+                      <span style={{ fontSize: 13 }}>×{item.quantity}</span>
+                      <strong style={{ fontSize: 13, color: '#FF6B35' }}>₹{item.price * item.quantity}</strong>
+                    </div>
+                  ))}
+                  <hr style={{ borderColor: '#E2E8F0', margin: '14px 0' }} />
+                  <div className="flex-between font-bold">
+                    <span>Total</span>
+                    <span style={{ color: '#FF6B35', fontSize: '1.1rem' }}>₹{selected.totalAmount}</span>
+                  </div>
+                  {selected.status === 'ready' && (
+                    <button
+                      className="btn btn-success w-full"
+                      style={{ marginTop: 16 }}
+                      onClick={() => { markServed(selected._id); setSelected(null); }}
+                    >
+                      Mark as Served
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </>
         )}
