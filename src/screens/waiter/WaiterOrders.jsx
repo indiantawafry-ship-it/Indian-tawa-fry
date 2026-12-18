@@ -43,21 +43,30 @@ export default function WaiterOrders() {
 
   useEffect(() => {
     if (!socket) return;
-    socket.on('order-status-updated', (updated) => {
-      setOrders(prev => prev.map(o => o._id === updated._id ? updated : o));
-      if (selected?._id === updated._id) setSelected(updated);
-      // (the dish-ready alert already tells the captain what is ready)
-    });
-    // The kitchen ticked a dish Ready: show it on the order straight away
-    const onItemsReady = ({ order: updated } = {}) => {
-      if (!updated) return;
-      setOrders(prev => prev.map(o => o._id === updated._id ? updated : o));
-      if (selected?._id === updated._id) setSelected(updated);
+    // Keep My Orders and Ready live: add new orders, update changed ones, drop billed / cancelled
+    const upsert = (updated) => {
+      if (!updated?._id) return;
+      const closed = ['completed', 'cancelled'].includes(updated.status);
+      setOrders(prev => {
+        if (closed) return prev.filter(o => o._id !== updated._id);
+        return prev.some(o => o._id === updated._id)
+          ? prev.map(o => (o._id === updated._id ? updated : o))
+          : [updated, ...prev];
+      });
+      if (selected?._id === updated._id) setSelected(closed ? null : updated);
     };
-    socket.on('items-ready', onItemsReady);
-    socket.on('table-shifted', onItemsReady); // the order moved to another table
-    socket.on('items-served', onItemsReady); // dishes served (here or by another captain)
-    return () => { socket.off('order-status-updated'); socket.off('items-ready', onItemsReady); socket.off('table-shifted', onItemsReady); socket.off('items-served', onItemsReady); };
+    const withOrder = ({ order } = {}) => upsert(order);
+    const handlers = {
+      'new-order': upsert,             // a captain placed an order
+      'order-updated': upsert,         // dishes added / changed
+      'order-status-updated': upsert,  // kitchen step, served, billed, cancelled
+      'items-ready': withOrder,        // the kitchen ticked a dish Ready -> shows in Ready
+      'items-served': withOrder,       // dishes served (here or by another captain)
+      'table-shifted': withOrder,      // the order moved to another table
+      'items-cancelled': load,         // dishes cancelled: reload the list
+    };
+    Object.entries(handlers).forEach(([e, fn]) => socket.on(e, fn));
+    return () => Object.entries(handlers).forEach(([e, fn]) => socket.off(e, fn));
   }, [socket, selected]);
 
   const markServed = async (id) => {
@@ -117,7 +126,7 @@ export default function WaiterOrders() {
         </button>
         <button type="button" role="tab" aria-selected={view === 'ready'}
           className={`wo-tab wo-tab-ready ${view === 'ready' ? 'active' : ''} ${readyDishCount > 0 && view !== 'ready' ? 'has-ready' : ''}`} onClick={() => setView('ready')}>
-          <BellRingIcon size={18} /> Ready Orders <span className="wo-tab-count">{readyDishCount}</span>
+          <BellRingIcon size={18} /> Ready <span className="wo-tab-count">{readyDishCount}</span>
         </button>
       </div>
 
