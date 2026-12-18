@@ -11,7 +11,8 @@ import { broadcast, orderMessages } from '@/server/realtime';
 // once every dish has been started.
 export const POST = route(async (req, { id }) => {
   const ctx = await requireStaff();
-  if (!['kitchen', 'admin', 'manager'].includes(ctx.user.role)) throw new ApiError(403, 'Only the kitchen can start cooking');
+  // Only the kitchen login cooks; admin / manager see the Kitchen View but don't change it
+  if (ctx.user.role !== 'kitchen') throw new ApiError(403, 'Only the kitchen can start cooking');
   if (!isUuid(id)) throw new ApiError(404, 'Order not found or already closed');
   const body = await readBody(req);
   const itemIds = Array.isArray(body.itemIds) ? body.itemIds.filter((x: unknown) => typeof x === 'string' && isUuid(x)).slice(0, 100) : [];

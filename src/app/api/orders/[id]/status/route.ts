@@ -14,6 +14,10 @@ export const PUT = route(async (req, { id }) => {
   if (status === 'cancelled') {
     throw new ApiError(403, 'Only the admin or manager can cancel an order (use Cancel order).');
   }
+  // Kitchen steps (start cooking, ready) belong to the kitchen login only
+  if (['accepted', 'preparing', 'ready'].includes(status) && ctx.user.role !== 'kitchen') {
+    throw new ApiError(403, 'Only the kitchen can start cooking or mark food ready.');
+  }
   if (!MANUAL_STATUSES.includes(status)) {
     throw new ApiError(400, status === 'completed' ? 'Generate the bill to complete an order' : 'Invalid status');
   }

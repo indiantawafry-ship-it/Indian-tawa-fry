@@ -7,6 +7,7 @@ import { playChime, useSocket } from '../../context/SocketContext';
 import { CheckIcon, ChefHatIcon, CircleCheckIcon, RefreshCwIcon } from 'lucide-react';
 import { tableLabel } from '@/lib/tables';
 import Loader from '../../components/shared/Loader';
+import { useAuth } from '../../context/AuthContext';
 
 // Kitchen tablet. Every dish moves on its own:
 //   New (not started) --Start--> Cooking --tick--> Ready --captain serves--> gone
@@ -40,7 +41,8 @@ function useElapsed(since) {
   return secs;
 }
 
-function KitchenCard({ order, view, fresh, busy, onStart, onReady, onToggleReady }) {
+// canAct: only the kitchen login starts and readies food; admin / manager just watch
+function KitchenCard({ order, view, fresh, busy, canAct, onStart, onReady, onToggleReady }) {
   // A repeat order's timer counts from when the dishes were added
   const since = view === 'new' && order.lastUpdatedByWaiter ? order.lastUpdatedByWaiter : order.createdAt;
   const secs = useElapsed(since);
@@ -74,12 +76,20 @@ function KitchenCard({ order, view, fresh, busy, onStart, onReady, onToggleReady
         <div key={item._id} className={`kds-dish ${repeat ? 'added' : ''}`}>
           <span className="kds-qty">{item.quantity}</span>
           {text}
-          <button type="button" className="kds-start-one" disabled={busy} onClick={() => onStart(order, [item])}>Start</button>
+          {canAct && <button type="button" className="kds-start-one" disabled={busy} onClick={() => onStart(order, [item])}>Start</button>}
         </div>
       );
     }
     // Cooking: tap when done. Ready: tap to undo.
     const ready = view === 'ready';
+    if (!canAct) {
+      return (
+        <div key={item._id} className={`kds-dish ${ready ? 'is-ready' : ''}`}>
+          <span className="kds-qty">{item.quantity}</span>
+          {text}
+        </div>
+      );
+    }
     return (
       <button type="button" key={item._id} className={`kds-dish ${ready ? 'is-ready' : ''}`} aria-pressed={ready}
         onClick={() => onToggleReady(order, item, !ready)}>
@@ -109,7 +119,7 @@ function KitchenCard({ order, view, fresh, busy, onStart, onReady, onToggleReady
 
       <div className="kds-card-body">
         {repeat && <div className="kds-section-label added">+ Added dishes · cook these</div>}
-        {view === 'cooking' && <div className="kds-section-label">Tap a dish when it is ready</div>}
+        {view === 'cooking' && canAct && <div className="kds-section-label">Tap a dish when it is ready</div>}
         {dishes.map(dishRow)}
         {elsewhere > 0 && view === 'new' && <div className="kds-served-line kds-also"><span className="kds-served-tag">In kitchen</span>{elsewhere} dish{elsewhere > 1 ? 'es' : ''} already cooking / ready</div>}
         {served.length > 0 && view !== 'ready' && (
@@ -121,16 +131,17 @@ function KitchenCard({ order, view, fresh, busy, onStart, onReady, onToggleReady
       </div>
 
       <footer className="kds-card-foot">
-        {view === 'new' && (
+        {view === 'new' && canAct && (
           <button type="button" className="kds-action a-start" disabled={busy} onClick={() => onStart(order, null)}>
             <ChefHatIcon size={22} /> Start Cooking{dishes.length > 1 ? ` (${dishes.length})` : ''}
           </button>
         )}
-        {view === 'cooking' && (
+        {view === 'cooking' && canAct && (
           <button type="button" className="kds-action a-ready" disabled={busy} onClick={() => onReady(order, dishes)}>
             <CheckIcon size={22} strokeWidth={3} /> All Ready{dishes.length > 1 ? ` (${dishes.length})` : ''}
           </button>
         )}
+        {!canAct && view !== 'ready' && <div className="kds-waiting kds-viewonly">{view === 'new' ? 'Waiting for the kitchen to start' : 'Kitchen is cooking'}</div>}
         {view === 'ready' && (
           <div className="kds-waiting">{elsewhere > 0 ? `Waiting for captain · ${elsewhere} still cooking` : 'Waiting for captain'}</div>
         )}
@@ -147,6 +158,8 @@ const uniqueById = (list) => {
 const isOpen = (o) => !['completed', 'cancelled', 'served', 'awaiting'].includes(o.status);
 
 export default function KitchenOrders() {
+  const { user } = useAuth();
+  const canAct = user?.role === 'kitchen';
   const [rawOrders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('new');
@@ -307,6 +320,10 @@ export default function KitchenOrders() {
         </button>
       </div>
 
+      {!canAct && (
+        <div role="status" className="kds-banner">View only. Only the kitchen login can start cooking and mark food ready.</div>
+      )}
+
       {loading ? (
         <Loader label="Loading orders…" />
       ) : shown.length === 0 ? (
@@ -319,7 +336,7 @@ export default function KitchenOrders() {
         <div className="kds-grid">
           {shown.map(order => (
             <KitchenCard key={`${order._id}-${tab}`} order={order} view={tab} fresh={Boolean(fresh[order._id])} busy={Boolean(busy[order._id])}
-              onStart={startItems} onReady={allReady} onToggleReady={toggleReady} />
+              canAct={canAct} onStart={startItems} onReady={allReady} onToggleReady={toggleReady} />
           ))}
         </div>
       )}

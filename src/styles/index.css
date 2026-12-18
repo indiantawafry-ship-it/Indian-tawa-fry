@@ -2217,3 +2217,44 @@ div.kds-dish { cursor: default; }
 /* Admin / manager in Kitchen View: normal sidebar, kitchen tabs stick to the top */
 .kds-in-admin .kds-tabs { top: 0; }
 @media (max-width: 768px) { .kds-in-admin .kds-tabs { top: 55px; } }
+
+/* ═══ Captain My Orders: ready food easy to see ═══ */
+.wo-ready-title { font-size: 1rem; }
+.wo-ready-table {
+  background: #fff; border-radius: 12px; padding: 10px 12px; margin-top: 10px;
+  box-shadow: var(--shadow); border: 1px solid #C6F6D5;
+}
+.wo-ready-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.wo-ready-place { font-size: 1.35rem; font-weight: 900; color: #1A202C; }
+.wo-ready-dish {
+  display: flex; align-items: center; gap: 10px; padding: 8px 0;
+  border-top: 1px dashed #C6F6D5;
+}
+.wo-ready-qty {
+  flex: 0 0 auto; min-width: 34px; height: 32px; padding: 0 6px; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #38A169; color: #fff; font-weight: 900; font-size: 1rem;
+}
+.wo-ready-name { flex: 1; min-width: 0; font-weight: 700; color: #1A202C; display: flex; flex-direction: column; line-height: 1.25; }
+.wo-for { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 800; color: #fff; background: #C05621; border-radius: 4px; padding: 1px 6px; vertical-align: middle; }
+.wo-ready-name .wo-for { margin-left: 0; align-self: flex-start; margin-top: 2px; }
+.wo-note { font-size: 0.78rem; font-style: italic; color: #B7791F; font-weight: 600; }
+.wo-serve-one { min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 4px; font-weight: 800; }
+.wo-serve-all { width: 100%; min-height: 46px; margin-top: 8px; font-size: 15px; font-weight: 800; }
+
+.wo-card-has-ready { border-color: #48BB78; box-shadow: 0 0 0 3px rgba(72,187,120,0.18), var(--shadow); }
+.wo-counts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+.wo-count { font-size: 0.75rem; font-weight: 800; padding: 2px 9px; border-radius: 999px; }
+.wo-dish-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.wo-chip { font-size: 0.8rem; font-weight: 600; padding: 4px 9px; border-radius: 8px; border: 1px solid transparent; }
+.wo-state { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 7px; border-radius: 999px; margin-right: 6px; }
+
+/* One colour per state, everywhere */
+.c-ready   { background: #C6F6D5; color: #22543D; border-color: #68D391; }
+.c-cooking { background: #E9D8FD; color: #553C9A; border-color: #B794F4; }
+.c-waiting { background: #FEEBC8; color: #9C4221; border-color: #F6AD55; }
+.c-served  { background: #EDF2F7; color: #A0AEC0; border-color: #E2E8F0; }
+.wo-chip.c-served { text-decoration: line-through; }
+.wo-chip.c-ready { font-weight: 800; }
+.c-more    { background: #fff; color: #718096; border-color: #E2E8F0; }
+.kds-waiting.kds-viewonly { color: #4A5568; background: #F7FAFC; border-color: #CBD5E0; }
