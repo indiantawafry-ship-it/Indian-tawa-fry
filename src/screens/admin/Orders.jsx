@@ -18,6 +18,7 @@ const PAYMENT_OPTIONS = [
 ];
 
 // "completed" is not in the manual flow: an order is completed only by generating its bill
+const STATUS_FLOW = ['pending', 'accepted', 'preparing', 'ready', 'served'];
 const STATUS_COLORS = {
   awaiting: 'badge-red', pending: 'badge-orange', accepted: 'badge-blue', preparing: 'badge-purple',
   ready: 'badge-green', served: 'badge-green', completed: 'badge-gray', cancelled: 'badge-red'
@@ -227,17 +228,15 @@ export default function Orders() {
                       )}
                       {!['completed', 'cancelled'].includes(o.status) && (
                         <div className="flex-gap">
-                          {/* Cooking steps are the kitchen's; here only Served and Bill */}
-                          {o.status === 'ready' ? (
-                            <button className="btn btn-sm btn-success" onClick={() => updateStatus(o._id, 'served')}>
-                              Mark served
+                          {STATUS_FLOW[STATUS_FLOW.indexOf(o.status) + 1] ? (
+                            <button className="btn btn-sm btn-success"
+                              onClick={() => updateStatus(o._id, STATUS_FLOW[STATUS_FLOW.indexOf(o.status) + 1])}>
+                              <span style={{ textTransform: 'capitalize' }}>Mark {STATUS_FLOW[STATUS_FLOW.indexOf(o.status) + 1]}</span>
                             </button>
-                          ) : o.status === 'served' ? (
+                          ) : (
                             <button className="btn btn-sm btn-success" onClick={() => navigate('/admin/billing')}>
                               Bill
                             </button>
-                          ) : (
-                            <span className="text-sm text-muted">In kitchen</span>
                           )}
                           <button className="btn btn-sm btn-danger" title="Cancel the whole order" onClick={() => setCancelTarget({ order: o, wholeOrder: true })}><XIcon size={16} /></button>
                         </div>

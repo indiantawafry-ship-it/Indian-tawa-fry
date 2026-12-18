@@ -10,7 +10,7 @@ import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
 // puts it back to Preparing. The captains get a "dish ready" alert.
 export const POST = route(async (req, { id }) => {
   const ctx = await requireStaff();
-  if (ctx.user.role !== 'kitchen') throw new ApiError(403, 'Only the kitchen can mark dishes ready');
+  if (!['kitchen', 'admin', 'manager'].includes(ctx.user.role)) throw new ApiError(403, 'Only the kitchen can mark dishes ready');
   if (!isUuid(id)) throw new ApiError(404, 'Order not found or already closed');
   const body = await readBody(req);
   const itemIds = Array.isArray(body.itemIds) ? body.itemIds.filter((x: unknown) => typeof x === 'string' && isUuid(x)).slice(0, 100) : [];
