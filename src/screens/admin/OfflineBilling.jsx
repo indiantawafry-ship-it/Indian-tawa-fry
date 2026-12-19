@@ -17,7 +17,6 @@ import {
 // uploaded by itself when the internet is back.
 
 const money = (n) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
-const PAY = [{ v: 'cash', l: 'Cash' }, { v: 'upi', l: 'UPI' }, { v: 'card', l: 'Card' }];
 
 export default function OfflineBilling() {
   const online = useServerOnline();
@@ -33,7 +32,6 @@ export default function OfflineBilling() {
   const [category, setCategory] = useState('');
   const [cart, setCart] = useState([]);
   const [place, setPlace] = useState('');     // '' = Parcel, else a table number
-  const [payment, setPayment] = useState('cash');
   const [saving, setSaving] = useState(false);
   const [discount, setDiscount] = useState({ type: 'percent', value: '', reason: '' });
   const [noGst, setNoGst] = useState(false);
@@ -112,7 +110,7 @@ export default function OfflineBilling() {
   const totals = computeTotals(subtotal, gstRate, billDiscount(subtotal, discountGiven));
 
   const resetBill = () => {
-    setCart([]); setPlace(''); setPayment('cash'); setNoGst(false);
+    setCart([]); setPlace(''); setNoGst(false);
     setDiscount({ type: 'percent', value: '', reason: '' }); setEditing(null); setLinked(null);
   };
 
@@ -181,7 +179,8 @@ export default function OfflineBilling() {
         linkedItems: linked?.items || null,
         force: false,
         tableNumber,
-        paymentMode: payment,
+        // no payment choice on offline bills: saved as cash (the server needs a payment mode)
+        paymentMode: editing?.paymentMode || 'cash',
         items: cart.map(c => ({ ...c, total: Math.round(c.price * c.quantity * 100) / 100 })),
         ...totals,
         status: 'pending',
@@ -209,7 +208,6 @@ export default function OfflineBilling() {
     setCart(b.items.map(i => ({ menuItemId: i.menuItemId, name: i.name, price: Number(i.price), quantity: i.quantity })));
     setPlace(b.tableNumber ? String(b.tableNumber) : '');
     setLinked(b.linkedOrderId ? { _id: b.linkedOrderId, orderNumber: b.linkedOrderNumber, place: b.place, items: b.linkedItems || [] } : null);
-    setPayment(b.paymentMode);
     setNoGst(Boolean(b.noGst));
     setDiscount(b.discount ? { type: b.discount.type, value: String(b.discount.value), reason: b.discount.reason || '' } : { type: 'percent', value: '', reason: '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -397,9 +395,6 @@ export default function OfflineBilling() {
               <div className="ob-grand"><span>Net Payable</span><span>₹{money(totals.totalAmount)}</span></div>
             </div>
 
-            <div className="ob-pay">
-              {PAY.map(p => <button key={p.v} type="button" className={payment === p.v ? 'active' : ''} onClick={() => setPayment(p.v)}>{p.l}</button>)}
-            </div>
             <div className="ob-copies">
               <span>Print copies</span>
               {[1, 2, 3].map(n => (
@@ -419,14 +414,13 @@ export default function OfflineBilling() {
           <h3>Offline bills on this PC</h3>
           <div className="table-wrapper">
             <table>
-              <thead><tr><th>Bill</th><th>Table</th><th>Total</th><th>Payment</th><th>Time</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th>Bill</th><th>Table</th><th>Total</th><th>Time</th><th>Status</th><th></th></tr></thead>
               <tbody>
                 {bills.slice(0, 30).map(b => (
                   <tr key={b.clientId}>
                     <td><strong>{b.offlineRef}</strong></td>
                     <td>{b.place}{b.linkedOrderNumber ? <small className="ob-order-ref"> · #{b.linkedOrderNumber}</small> : null}</td>
                     <td>₹{money(b.totalAmount)}</td>
-                    <td style={{ textTransform: 'uppercase' }}>{b.paymentMode}</td>
                     <td>{new Date(b.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
                     <td>
                       {b.status === 'uploaded'
