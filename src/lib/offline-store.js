@@ -60,6 +60,24 @@ export const listOrders = async () => {
   return (all || []).sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt));
 };
 
+// Captain: send a table's offline order (not billed by the manager) to the live POS, as served.
+// Returns the live order, or throws with the server's message.
+export async function sendOrderToPos(order) {
+  const items = [];
+  order.rounds.forEach(r => r.items.forEach(i => items.push({ menuItemId: i.menuItemId, name: i.name, price: i.price, quantity: i.quantity })));
+  const notes = order.rounds.filter(r => r.note).map(r => `R${r.n}: ${r.note}`).join(' · ');
+  const res = await fetch('/api/orders/offline', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ clientId: order.id, tableNumber: order.tableNumber, place: order.place, createdAt: order.createdAt, items, notes }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || `Could not send (${res.status})`);
+  await putOrder({ ...order, status: 'sent', sentAt: new Date().toISOString(), liveOrderNumber: data.order?.orderNumber ?? null, updatedAt: new Date().toISOString() });
+  return data.order;
+}
+
 // Next offline bill number on this PC: OFF-1, OFF-2, ... (read + write in one transaction)
 export const nextOfflineRef = () => run('kv', 'readwrite', async (s) => {
   const n = (Number(await req(s.get('offCounter'))) || 0) + 1;

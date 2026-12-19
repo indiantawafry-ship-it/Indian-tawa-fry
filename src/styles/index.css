@@ -2481,3 +2481,23 @@ div.kds-dish { cursor: default; }
 .oo-summary-total strong { font-size: 1.4rem; color: #1A202C; }
 .oo-summary-notes { margin-top: 10px; font-size: 0.85rem; color: #C53030; font-weight: 700; }
 .oo-btn { white-space: nowrap; }
+
+/* Offline Orders: tables bar, table order (rounds) */
+.oo-page .page-body { padding: 12px 14px; }
+.oo-tables-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.oo-tables-bar .form-select { flex: 1; min-width: 0; }
+.oo-table-sum { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 14px; background: #fff; border-bottom: 1px solid #E2E8F0; }
+.oo-table-place { font-size: 1.8rem; font-weight: 900; color: #1A202C; }
+.oo-table-amount { font-size: 1.3rem; font-weight: 900; color: #FF6B35; align-self: center; }
+.oo-table-meta { grid-column: 1 / -1; font-size: 0.85rem; color: #718096; font-weight: 600; }
+.oo-rounds { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.oo-round { background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 1px 4px rgba(26,32,44,0.06); }
+.oo-round-head { display: flex; justify-content: space-between; margin-bottom: 6px; color: #4A5568; font-size: 0.9rem; }
+.oo-round-line { display: flex; gap: 8px; padding: 6px 0; border-top: 1px dashed #EDF2F7; }
+.oo-round-line .q { min-width: 32px; font-weight: 900; color: #FF6B35; }
+.oo-round-line .n { flex: 1; font-weight: 700; color: #1A202C; }
+.oo-round-line .p { font-weight: 700; color: #4A5568; white-space: nowrap; }
+.oo-round-note { margin-top: 6px; color: #C53030; font-weight: 700; font-size: 0.85rem; }
+.oo-table-actions { display: flex; gap: 8px; padding: 0 14px 12px; flex-wrap: wrap; }
+.oo-table-actions .oo-btn { flex: 1; }
+.oo-btn.send { border-color: #3182CE; color: #2B6CB0; }
