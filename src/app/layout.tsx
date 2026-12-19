@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Indian Tawa Fry POS · by Noor Technolab',
   description: 'Indian Tawa Fry restaurant POS, powered by Noor Technolab',
+  manifest: '/manifest.webmanifest',
   // Restaurant logo for browser tabs and Google search (Google needs a square icon in multiples of 48px).
   icons: {
     icon: [

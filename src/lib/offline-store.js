@@ -1,0 +1,125 @@
+'use client';
+
+// Offline Billing on the manager PC: what it needs with no internet, kept in this browser's
+// IndexedDB (it survives closing the browser / restarting the PC):
+//   kv    : menu, categories, restaurant details, tables (saved while online), the OFF counter
+//   bills : bills made offline, until they are uploaded (and a short history after)
+
+const DB_NAME = 'itf-offline';
+const DB_VERSION = 1;
+export const OFFLINE_PREFIX = 'OFF-';
+
+let dbPromise = null;
+function openDb() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+        if (!db.objectStoreNames.contains('bills')) db.createObjectStore('bills', { keyPath: 'clientId' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => { dbPromise = null; reject(req.error); };
+    });
+  }
+  return dbPromise;
+}
+
+async function run(store, mode, fn) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, mode);
+    let result;
+    Promise.resolve(fn(tx.objectStore(store))).then(r => { result = r; }).catch(reject);
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+const req = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+
+export const kvGet = (key) => run('kv', 'readonly', s => req(s.get(key)));
+export const kvSet = (key, value) => run('kv', 'readwrite', s => req(s.put(value, key)));
+
+export const putBill = (bill) => run('bills', 'readwrite', s => req(s.put(bill)));
+export const listBills = async () => {
+  const all = await run('bills', 'readonly', s => req(s.getAll()));
+  return (all || []).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+};
+export const pendingBills = async () => (await listBills()).filter(b => b.status !== 'uploaded').reverse();
+
+// Next offline bill number on this PC: OFF-1, OFF-2, ... (read + write in one transaction)
+export const nextOfflineRef = () => run('kv', 'readwrite', async (s) => {
+  const n = (Number(await req(s.get('offCounter'))) || 0) + 1;
+  await req(s.put(n, 'offCounter'));
+  return `${OFFLINE_PREFIX}${n}`;
+});
+
+// Keep only the last 200 uploaded bills (pending ones are never removed)
+export async function trimHistory() {
+  const done = (await listBills()).filter(b => b.status === 'uploaded');
+  const extra = done.slice(200);
+  if (extra.length) await run('bills', 'readwrite', s => Promise.all(extra.map(b => req(s.delete(b.clientId)))));
+}
+
+// Save what billing needs while online. Returns true when everything was saved.
+export async function refreshOfflineData() {
+  const get = async (url) => { const r = await fetch(url, { credentials: 'same-origin' }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+  try {
+    const [menu, categories, restaurant, tables] = await Promise.all([get('/api/menu'), get('/api/categories'), get('/api/restaurant'), get('/api/tables')]);
+    await Promise.all([
+      kvSet('menu', menu.filter(m => m.available !== false).map(m => ({ _id: m._id, name: m.name, category: m.category, price: m.price, isVeg: m.isVeg, code: m.code || '' }))),
+      kvSet('categories', categories.map(c => ({ name: c.name, sortOrder: c.sortOrder ?? 0 }))),
+      kvSet('restaurant', restaurant),
+      kvSet('tables', tables.map(t => ({ tableNumber: t.tableNumber, section: t.section }))),
+      kvSet('cachedAt', new Date().toISOString()),
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Upload waiting bills, one at a time, oldest first. Only one upload run at a time.
+let syncing = null;
+export function syncPendingBills() {
+  if (!syncing) syncing = doSync().finally(() => { syncing = null; });
+  return syncing;
+}
+async function doSync() {
+  let uploaded = 0;
+  for (const bill of await pendingBills()) {
+    let res;
+    try {
+      res = await fetch('/api/bills/offline', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientId: bill.clientId,
+          offlineRef: bill.offlineRef,
+          createdAt: bill.createdAt,
+          paymentMode: bill.paymentMode,
+          place: bill.place,
+          items: bill.items.map(i => ({ menuItemId: i.menuItemId, name: i.name, price: i.price, quantity: i.quantity })),
+        }),
+      });
+    } catch {
+      break; // still offline: try again later
+    }
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.bill) {
+      await putBill({ ...bill, status: 'uploaded', error: '', uploadedAt: new Date().toISOString(), serverBillNumber: data.bill.dailyBillNumber ?? data.bill.billNumber });
+      uploaded += 1;
+    } else if (res.status === 401 || res.status === 403 || res.status >= 500) {
+      // Logged out, or the server is having trouble: keep it waiting, try again later
+      await putBill({ ...bill, error: data.message || `Upload failed (${res.status})` });
+      break;
+    } else {
+      await putBill({ ...bill, status: 'failed', error: data.message || `Upload refused (${res.status})` });
+    }
+  }
+  if (uploaded) await trimHistory();
+  return uploaded;
+}

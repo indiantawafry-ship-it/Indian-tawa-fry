@@ -173,6 +173,8 @@ export function billDoc(b: Row) {
     billNumber: b.bill_number,
     // Day-wise number printed on the receipt (null on bills made before it existed)
     dailyBillNumber: b.daily_bill_number ?? null,
+    // Bill made with no internet on the manager PC: the number printed on it ("OFF-3")
+    offlineRef: b.offline_ref ?? null,
     orderId: b.order_id,
     orderNumber: b.order_number,
     orderType: b.order_type,

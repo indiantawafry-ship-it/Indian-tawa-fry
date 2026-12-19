@@ -167,6 +167,10 @@ export default function Billing() {
                         <span className="badge" title={`Edited by ${b.editedByName || 'staff'} · was ₹${b.originalTotal ?? ''}`}
                           style={{ marginLeft: 6, background: '#FFFBEB', color: '#92400E', border: '1px solid #F6AD55', fontSize: 10 }}>Edited</span>
                       )}
+                      {b.offlineRef && (
+                        <span className="badge" title="Made with no internet on the manager PC; this number is printed on the paper bill"
+                          style={{ marginLeft: 6, background: '#FFFAF0', color: '#9C4221', border: '1px solid #F6AD55', fontSize: 10 }}>{b.offlineRef}</span>
+                      )}
                       {b.dailyBillNumber != null && <div style={{ fontSize: 11, color: '#718096' }}>#{b.billNumber}</div>}
                     </td>
                     <td>#{b.orderNumber}</td>

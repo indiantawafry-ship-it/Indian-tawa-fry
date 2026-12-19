@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import { POWERED_BY } from '@/lib/brand';
-import { BellRingIcon, ChartColumnIcon, ChefHatIcon, CircleCheckIcon, ClipboardListIcon, ConciergeBellIcon, CreditCardIcon, LayoutDashboardIcon, LayoutGridIcon, LogOutIcon, MenuIcon, SettingsIcon, ShoppingBagIcon, UserCogIcon, UtensilsCrossedIcon } from 'lucide-react';
+import { BellRingIcon, ChartColumnIcon, ChefHatIcon, CircleCheckIcon, CloudOffIcon, ClipboardListIcon, ConciergeBellIcon, CreditCardIcon, LayoutDashboardIcon, LayoutGridIcon, LogOutIcon, MenuIcon, SettingsIcon, ShoppingBagIcon, UserCogIcon, UtensilsCrossedIcon } from 'lucide-react';
 
 const ico = { size: 18, strokeWidth: 1.9 };
 
@@ -44,6 +44,7 @@ export default function Sidebar({ role, drawer = false, open: openProp, onOpenCh
     { icon: <UtensilsCrossedIcon {...ico} />, label: 'Menu', path: '/admin/menu' },
     { icon: <ClipboardListIcon {...ico} />, label: 'Orders', path: '/admin/orders' },
     { icon: <CreditCardIcon {...ico} />, label: 'Billing', path: '/admin/billing' },
+    { icon: <CloudOffIcon {...ico} />, label: 'Offline Billing', path: '/admin/offline-billing' },
     { icon: <ChartColumnIcon {...ico} />, label: 'Reports', path: '/admin/reports' },
     { icon: <UserCogIcon {...ico} />, label: 'Staff', path: '/admin/staff' },
     { icon: <SettingsIcon {...ico} />, label: 'Settings', path: '/admin/settings' },
