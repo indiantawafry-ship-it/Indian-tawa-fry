@@ -6,12 +6,12 @@ import { CloudOffIcon } from 'lucide-react';
 import { refreshOfflineData, syncPendingBills } from '@/lib/offline-store';
 import { useServerOnline } from '@/lib/use-online';
 
-const OFFLINE_PAGE = '/offline-billing';
 const REFRESH_MS = 30 * 60 * 1000;
 
 // Admin / manager screens: get the PC ready for Offline Billing (saved page, menu, prices) and
 // upload offline bills when the internet is back. With no internet, a banner points to it.
-export default function OfflineSupport() {
+// offlinePath: Offline Billing (manager PC) or Offline Orders (captain phone)
+export default function OfflineSupport({ offlinePath = '/offline-billing', label = 'Offline Billing', action = 'Keep billing' }) {
   const pathname = usePathname();
   const online = useServerOnline(30000);
 
@@ -31,13 +31,13 @@ export default function OfflineSupport() {
     return () => { clearInterval(t); window.removeEventListener('online', refresh); };
   }, []);
 
-  if (online || pathname === OFFLINE_PAGE) return null;
+  if (online || pathname === offlinePath) return null;
   return (
     <div className="ob-banner" role="status">
       <CloudOffIcon size={18} />
-      <span>No internet. Keep billing with Offline Billing.</span>
+      <span>No internet. {action} with {label}.</span>
       {/* a full page load, so the saved offline page opens */}
-      <a href={OFFLINE_PAGE}>Open Offline Billing</a>
+      <a href={offlinePath}>Open {label}</a>
     </div>
   );
 }

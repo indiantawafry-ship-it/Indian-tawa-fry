@@ -4,9 +4,10 @@
 // IndexedDB (it survives closing the browser / restarting the PC):
 //   kv    : menu, categories, restaurant details, tables (saved while online), the OFF counter
 //   bills : bills made offline, until they are uploaded (and a short history after)
+//   orders: captain's offline order pad (phone): tables and rounds, never uploaded
 
 const DB_NAME = 'itf-offline';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 export const OFFLINE_PREFIX = 'OFF-';
 
 let dbPromise = null;
@@ -18,6 +19,7 @@ function openDb() {
         const db = req.result;
         if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
         if (!db.objectStoreNames.contains('bills')) db.createObjectStore('bills', { keyPath: 'clientId' });
+        if (!db.objectStoreNames.contains('orders')) db.createObjectStore('orders', { keyPath: 'id' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => { dbPromise = null; reject(req.error); };
@@ -49,6 +51,14 @@ export const listBills = async () => {
 };
 // Waiting to upload (a bill cancelled on this PC before uploading is never sent)
 export const pendingBills = async () => (await listBills()).filter(b => b.status === 'pending' || b.status === 'failed').reverse();
+
+// Captain's offline order pad (phone only, never uploaded)
+export const putOrder = (order) => run('orders', 'readwrite', s => req(s.put(order)));
+export const deleteOrder = (id) => run('orders', 'readwrite', s => req(s.delete(id)));
+export const listOrders = async () => {
+  const all = await run('orders', 'readonly', s => req(s.getAll()));
+  return (all || []).sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt));
+};
 
 // Next offline bill number on this PC: OFF-1, OFF-2, ... (read + write in one transaction)
 export const nextOfflineRef = () => run('kv', 'readwrite', async (s) => {

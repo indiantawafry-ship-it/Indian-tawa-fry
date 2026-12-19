@@ -9,6 +9,7 @@ import { SocketProvider, useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from '@/lib/router';
 import DishReadyAlert from '../../components/shared/DishReadyAlert';
+import OfflineSupport from '../../components/shared/OfflineSupport';
 
 // Captain phone: the live orders every captain screen needs (ready badges, Serve list),
 // kept up to date from the kitchen and the other captains.
@@ -93,7 +94,7 @@ function CaptainShell({ children }) {
     return (
       <div className="app-layout">
         <Sidebar role={user.role} />
-        <div className="main-content">{children}</div>
+        <div className="main-content"><OfflineSupport offlinePath="/offline-orders" label="Offline Orders" action="Keep taking orders" />{children}</div>
       </div>
     );
   }
@@ -115,7 +116,7 @@ function CaptainShell({ children }) {
           <span>{readyCount ? `${readyCount} ready` : 'My Orders'}</span>
         </button>
       </header>
-      <main className="cap-main">{children}</main>
+      <main className="cap-main"><OfflineSupport offlinePath="/offline-orders" label="Offline Orders" action="Keep taking orders" />{children}</main>
     </div>
   );
 }

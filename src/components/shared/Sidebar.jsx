@@ -56,6 +56,7 @@ export default function Sidebar({ role, drawer = false, open: openProp, onOpenCh
   const waiterLinks = [
     { icon: <LayoutGridIcon {...ico} />, label: 'Tables', path: '/waiter/tables' },
     { icon: <ClipboardListIcon {...ico} />, label: 'My Orders', path: '/waiter/orders' },
+    { icon: <CloudOffIcon {...ico} />, label: 'Offline Orders', path: '/offline-orders' },
   ];
 
   const kitchenLinks = [

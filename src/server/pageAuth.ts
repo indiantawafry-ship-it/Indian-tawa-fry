@@ -18,12 +18,12 @@ export async function currentSession() {
 
 // Server-side route protection for the staff areas (ProtectedRoute in App.js).
 // No internet (database not reachable): open Offline Billing, not the login page.
-export async function requirePageRole(roles: string[]) {
+export async function requirePageRole(roles: string[], offlinePath = '/offline-billing') {
   const session = await currentSession();
   if (!session) {
     let unreachable = false;
     try { const res = await lookupStaff(); unreachable = !res.ok && res.reason === 'unreachable'; } catch (err) { unstable_rethrow(err); unreachable = true; }
-    redirect(unreachable ? '/offline-billing' : '/login');
+    redirect(unreachable ? offlinePath : '/login');
   }
   if (!roles.includes(session.user.role)) redirect('/');
   return session;
