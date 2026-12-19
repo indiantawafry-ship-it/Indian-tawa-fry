@@ -44,7 +44,7 @@ export default function Sidebar({ role, drawer = false, open: openProp, onOpenCh
     { icon: <UtensilsCrossedIcon {...ico} />, label: 'Menu', path: '/admin/menu' },
     { icon: <ClipboardListIcon {...ico} />, label: 'Orders', path: '/admin/orders' },
     { icon: <CreditCardIcon {...ico} />, label: 'Billing', path: '/admin/billing' },
-    { icon: <CloudOffIcon {...ico} />, label: 'Offline Billing', path: '/admin/offline-billing' },
+    { icon: <CloudOffIcon {...ico} />, label: 'Offline Billing', path: '/offline-billing' },
     { icon: <ChartColumnIcon {...ico} />, label: 'Reports', path: '/admin/reports' },
     { icon: <UserCogIcon {...ico} />, label: 'Staff', path: '/admin/staff' },
     { icon: <SettingsIcon {...ico} />, label: 'Settings', path: '/admin/settings' },

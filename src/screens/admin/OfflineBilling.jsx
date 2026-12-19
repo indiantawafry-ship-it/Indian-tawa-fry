@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { CloudOffIcon, CloudIcon, DownloadIcon, MinusIcon, PlusIcon, PrinterIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from 'lucide-react';
-import { computeTotals } from '@/lib/billing-math';
+import { ArrowLeftIcon, CloudOffIcon, CloudIcon, DownloadIcon, MinusIcon, PencilIcon, PlusIcon, PrinterIcon, RefreshCwIcon, SearchIcon, Trash2Icon, XIcon } from 'lucide-react';
+import { billDiscount, computeTotals } from '@/lib/billing-math';
+import { getBillCopies, setBillCopies } from '@/components/billing/bill-copies';
 import { printReceipt } from '@/components/billing/receipt';
 import { tableLabel, TABLE_SECTIONS } from '@/lib/tables';
 import { useServerOnline } from '@/lib/use-online';
@@ -34,6 +35,12 @@ export default function OfflineBilling() {
   const [place, setPlace] = useState('');     // '' = Parcel, else a table number
   const [payment, setPayment] = useState('cash');
   const [saving, setSaving] = useState(false);
+  const [discount, setDiscount] = useState({ type: 'percent', value: '', reason: '' });
+  const [noGst, setNoGst] = useState(false);
+  const [copies, setCopies] = useState(2);
+  const [editing, setEditing] = useState(null); // a waiting bill being changed
+
+  useEffect(() => { setCopies(getBillCopies()); }, []);
   const [syncing, setSyncing] = useState(false);
 
   const loadLocal = useCallback(async () => {
@@ -95,10 +102,36 @@ export default function OfflineBilling() {
   });
   const change = (id, d) => setCart(prev => prev.map(c => (c.menuItemId === id ? { ...c, quantity: c.quantity + d } : c)).filter(c => c.quantity > 0));
 
-  const gstRate = restaurant ? Number(restaurant.gstRate ?? 5) : 5;
+  const baseGst = restaurant ? Number(restaurant.gstRate ?? 5) : 5;
+  const gstRate = noGst ? 0 : baseGst;
   const subtotal = cart.reduce((s, c) => s + c.price * c.quantity, 0);
-  const totals = computeTotals(subtotal, gstRate, 0);
-  const pending = bills.filter(b => b.status !== 'uploaded');
+  const discountGiven = Number(discount.value) > 0 ? { type: discount.type, value: Number(discount.value), reason: discount.reason.trim() } : null;
+  const totals = computeTotals(subtotal, gstRate, billDiscount(subtotal, discountGiven));
+
+  const resetBill = () => {
+    setCart([]); setPlace(''); setPayment('cash'); setNoGst(false);
+    setDiscount({ type: 'percent', value: '', reason: '' }); setEditing(null);
+  };
+  const pending = bills.filter(b => b.status === 'pending' || b.status === 'failed');
+
+  // The bill as the receipt prints it (same layout as normal bills)
+  const receiptOf = (b) => ({
+    dailyBillNumber: b.offlineRef,
+    createdAt: b.createdAt,
+    orderType: b.tableNumber ? 'dine_in' : 'takeaway',
+    tableNumber: b.tableNumber,
+    takeawayToken: 'Counter',
+    items: b.items,
+    subtotal: b.subtotal,
+    discountAmount: b.discountAmount || 0,
+    discountType: b.discount?.type || '',
+    discountValue: b.discount?.value || 0,
+    discountReason: b.discount?.reason || '',
+    gstRate: b.gstRate,
+    gstAmount: b.gstAmount,
+    totalAmount: b.totalAmount,
+    paymentMode: b.paymentMode,
+  });
 
   const saveAndPrint = async () => {
     if (!cart.length) { toast.error('Add at least one dish'); return; }
@@ -107,12 +140,16 @@ export default function OfflineBilling() {
     // Open the print window inside the click, so the browser doesn't block it
     const win = window.open('', '_blank', 'width=420,height=750');
     try {
-      const offlineRef = await nextOfflineRef();
+      // Editing keeps the bill's id, OFF number and time; a new bill gets the next OFF number
+      const offlineRef = editing ? editing.offlineRef : await nextOfflineRef();
       const tableNumber = place ? Number(place) : null;
       const bill = {
-        clientId: (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`),
+        clientId: editing ? editing.clientId : (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`),
         offlineRef,
-        createdAt: new Date().toISOString(),
+        createdAt: editing ? editing.createdAt : new Date().toISOString(),
+        editedAt: editing ? new Date().toISOString() : undefined,
+        discount: discountGiven,
+        noGst,
         place: tableNumber ? `T${tableLabel(tableNumber)}` : 'Parcel',
         tableNumber,
         paymentMode: payment,
@@ -122,23 +159,9 @@ export default function OfflineBilling() {
         error: '',
       };
       await putBill(bill);
-      printReceipt({
-        dailyBillNumber: offlineRef,
-        createdAt: bill.createdAt,
-        orderType: tableNumber ? 'dine_in' : 'takeaway',
-        tableNumber,
-        takeawayToken: 'Counter',
-        items: bill.items,
-        subtotal: totals.subtotal,
-        discountAmount: 0,
-        gstRate: totals.gstRate,
-        gstAmount: totals.gstAmount,
-        totalAmount: totals.totalAmount,
-        paymentMode: payment,
-      }, restaurant || {}, win);
-      toast.success(`${offlineRef} saved on this PC`);
-      setCart([]);
-      setPlace('');
+      printReceipt(receiptOf(bill), restaurant || {}, win, copies);
+      toast.success(editing ? `${offlineRef} updated` : `${offlineRef} saved on this PC`);
+      resetBill();
       setBills(await listBills());
       if (navigator.onLine) sync(true);
     } catch (err) {
@@ -149,11 +172,27 @@ export default function OfflineBilling() {
     }
   };
 
-  const reprint = (b) => printReceipt({
-    dailyBillNumber: b.offlineRef, createdAt: b.createdAt, orderType: b.tableNumber ? 'dine_in' : 'takeaway',
-    tableNumber: b.tableNumber, takeawayToken: 'Counter', items: b.items, subtotal: b.subtotal, discountAmount: 0,
-    gstRate: b.gstRate, gstAmount: b.gstAmount, totalAmount: b.totalAmount, paymentMode: b.paymentMode,
-  }, restaurant || {}, null, 1);
+  const reprint = (b) => printReceipt(receiptOf(b), restaurant || {}, null, 1);
+
+  // Change a bill that is still waiting to upload (after upload: Billing → Bill History → Edit)
+  const startEdit = (b) => {
+    setEditing(b);
+    setCart(b.items.map(i => ({ menuItemId: i.menuItemId, name: i.name, price: Number(i.price), quantity: i.quantity })));
+    setPlace(b.tableNumber ? String(b.tableNumber) : '');
+    setPayment(b.paymentMode);
+    setNoGst(Boolean(b.noGst));
+    setDiscount(b.discount ? { type: b.discount.type, value: String(b.discount.value), reason: b.discount.reason || '' } : { type: 'percent', value: '', reason: '' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Cancel a waiting bill: it is kept here as Cancelled and never uploaded
+  const cancelBill = async (b) => {
+    if (!window.confirm(`Cancel ${b.offlineRef} (₹${money(b.totalAmount)})? It will not be uploaded.`)) return;
+    await putBill({ ...b, status: 'cancelled', cancelledAt: new Date().toISOString() });
+    if (editing?.clientId === b.clientId) resetBill();
+    setBills(await listBills());
+    toast.success(`${b.offlineRef} cancelled`);
+  };
 
   // Backup of the waiting bills as a file (in case this browser's data is ever cleared)
   const exportPending = async () => {
@@ -188,6 +227,9 @@ export default function OfflineBilling() {
       </div>
 
       <div className="page-header">
+        {/* A full page load on purpose: with no internet the saved offline page opens instead */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a className="ob-back" href="/admin/billing"><ArrowLeftIcon size={16} /> Back to POS</a>
         <h1>Offline Billing</h1>
         <span className="text-sm text-muted">
           Use when the internet is down. Bills are numbered OFF-1, OFF-2…
@@ -231,6 +273,12 @@ export default function OfflineBilling() {
 
           {/* ── Bill ── */}
           <aside className="ob-bill card">
+            {editing && (
+              <div className="ob-editing">
+                <span>Editing <strong>{editing.offlineRef}</strong></span>
+                <button type="button" onClick={resetBill}><XIcon size={14} /> Cancel edit</button>
+              </div>
+            )}
             <label className="form-label">Table / Parcel</label>
             <select className="form-select" value={place} onChange={e => setPlace(e.target.value)}>
               <option value="">Parcel / Counter</option>
@@ -256,8 +304,29 @@ export default function OfflineBilling() {
               ))}
             </div>
 
+            <div className="ob-extras">
+              <div className="ob-discount">
+                <span className="form-label" style={{ margin: 0 }}>Discount</span>
+                <div className="ob-seg">
+                  <button type="button" className={discount.type === 'percent' ? 'active' : ''} onClick={() => setDiscount(d => ({ ...d, type: 'percent' }))}>%</button>
+                  <button type="button" className={discount.type === 'amount' ? 'active' : ''} onClick={() => setDiscount(d => ({ ...d, type: 'amount' }))}>₹</button>
+                </div>
+                <input className="form-input" type="number" min="0" inputMode="decimal" placeholder="0"
+                  value={discount.value} onChange={e => setDiscount(d => ({ ...d, value: e.target.value }))} />
+              </div>
+              {Number(discount.value) > 0 && (
+                <input className="form-input" placeholder="Reason (optional)" maxLength={80}
+                  value={discount.reason} onChange={e => setDiscount(d => ({ ...d, reason: e.target.value }))} />
+              )}
+              <label className="ob-check">
+                <input type="checkbox" checked={noGst} onChange={e => setNoGst(e.target.checked)} />
+                No GST on this bill (family visit)
+              </label>
+            </div>
+
             <div className="ob-totals">
               <div><span>Total</span><span>₹{money(totals.subtotal)}</span></div>
+              {totals.discountAmount > 0 && <div className="ob-disc"><span>Discount{discountGiven?.type === 'percent' ? ` (${discountGiven.value}%)` : ''}</span><span>-₹{money(totals.discountAmount)}</span></div>}
               {gstRate > 0 && <div><span>CGST @ {gstRate / 2}%</span><span>₹{money(half)}</span></div>}
               {gstRate > 0 && <div><span>SGST @ {gstRate / 2}%</span><span>₹{money(half)}</span></div>}
               <div className="ob-grand"><span>Net Payable</span><span>₹{money(totals.totalAmount)}</span></div>
@@ -266,8 +335,14 @@ export default function OfflineBilling() {
             <div className="ob-pay">
               {PAY.map(p => <button key={p.v} type="button" className={payment === p.v ? 'active' : ''} onClick={() => setPayment(p.v)}>{p.l}</button>)}
             </div>
+            <div className="ob-copies">
+              <span>Print copies</span>
+              {[1, 2, 3].map(n => (
+                <button key={n} type="button" className={copies === n ? 'active' : ''} onClick={() => { setCopies(n); setBillCopies(n); }}>{n}</button>
+              ))}
+            </div>
             <button type="button" className="ob-save" disabled={saving || !cart.length} onClick={saveAndPrint}>
-              <PrinterIcon size={20} /> {saving ? 'Saving…' : 'Save & Print'}
+              <PrinterIcon size={20} /> {saving ? 'Saving…' : editing ? 'Update & Print' : 'Save & Print'}
             </button>
           </aside>
         </div>
@@ -291,11 +366,23 @@ export default function OfflineBilling() {
                     <td>
                       {b.status === 'uploaded'
                         ? <span className="badge badge-green">Uploaded · Bill {b.serverBillNumber}</span>
+                        : b.status === 'cancelled'
+                          ? <span className="badge badge-gray">Cancelled</span>
                         : b.status === 'failed'
                           ? <span className="badge badge-red" title={b.error}>Not uploaded: {b.error}</span>
                           : <span className="badge badge-orange" title={b.error}>Waiting to upload</span>}
                     </td>
-                    <td><button type="button" className="btn btn-ghost btn-sm" onClick={() => reprint(b)}><PrinterIcon size={14} /> Reprint</button></td>
+                    <td>
+                      <div className="ob-actions">
+                        {b.status !== 'cancelled' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => reprint(b)}><PrinterIcon size={14} /> Reprint</button>}
+                        {(b.status === 'pending' || b.status === 'failed') && (
+                          <>
+                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => startEdit(b)}><PencilIcon size={14} /> Edit</button>
+                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => cancelBill(b)}><XIcon size={14} /> Cancel</button>
+                          </>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

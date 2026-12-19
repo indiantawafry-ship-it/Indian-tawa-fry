@@ -52,6 +52,7 @@ export default function Login() {
           </button>
         </form>
       </div>
+      <a className="login-offline-link" href="/offline-billing">Internet down? Open Offline Billing</a>
       <div className="login-powered-by">
         Powered by <a href={POWERED_BY.url} target="_blank" rel="noopener noreferrer">{POWERED_BY.name}</a>
       </div>

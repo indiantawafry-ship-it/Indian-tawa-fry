@@ -6,7 +6,8 @@ import { billOrder, PAYMENT_MODES } from '@/server/billing';
 
 // Upload of a bill made on the manager PC while the internet was down (Offline Billing).
 //   POST { clientId, offlineRef: "OFF-3", createdAt, paymentMode, place: "T1.2" | "Parcel",
-//          items: [{ menuItemId, name, price, quantity }] }
+//          items: [{ menuItemId, name, price, quantity }],
+//          discount: { type: 'percent' | 'amount', value, reason } | null, noGst: boolean }
 // It becomes a counter order + bill through the normal billing, so Reports, GST and Bill History
 // count it, dated when it was made. clientId makes it safe to retry: one bill per clientId.
 export const POST = route(async (req) => {
@@ -69,10 +70,16 @@ export const POST = route(async (req) => {
     },
   }) as { order_id: string };
 
-  // 2) Bill it with the normal billing (no discount: none was given offline)
+  // 2) Bill it with the normal billing, with the discount / No GST given on the offline bill
+  const d = body.discount && typeof body.discount === 'object' ? body.discount : null;
   let billId: string;
   try {
-    const { bill } = await billOrder({ orderId: placed.order_id, restaurant: ctx.restaurant, paymentMode, discount: null, user: ctx.user });
+    const { bill } = await billOrder({
+      orderId: placed.order_id, restaurant: ctx.restaurant, paymentMode,
+      discount: d ? { type: d.type, value: d.value, reason: d.reason } : null,
+      noGst: body.noGst === true,
+      user: ctx.user,
+    });
     billId = bill._id;
   } catch (err) {
     // A retry that raced the first upload: the order is billed already

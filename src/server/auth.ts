@@ -15,7 +15,16 @@ export type StaffContext = { kind: 'staff'; user: StaffRow; restaurant: Restaura
 
 type StaffLookup =
   | { ok: true; ctx: StaffContext }
-  | { ok: false; reason: 'none' | 'invalid' | 'deactivated' | 'restaurant-inactive' };
+  | { ok: false; reason: 'none' | 'invalid' | 'deactivated' | 'restaurant-inactive' | 'unreachable' };
+
+// No internet / database not answering: NOT the same as "logged out". Treating it as logged out
+// used to send staff to the login page (and log the app out) whenever the connection dropped.
+export function isUnreachable(err: unknown) {
+  const e = err as { name?: string; status?: number; message?: string; code?: string } | null;
+  if (!e) return false;
+  return e.name === 'AuthRetryableFetchError' || e.status === 0
+    || /fetch failed|network|timed? ?out|ECONN|ENOTFOUND|EAI_AGAIN|socket|terminated/i.test(`${e.message || ''} ${e.code || ''}`);
+}
 
 // Speed: the staff profile + restaurant is kept for a few seconds per server instance, so a
 // screen that loads 4 things at once (and a burst of sidebar clicks) asks the database once,
@@ -29,28 +38,42 @@ export function forgetStaff(userId?: string) {
   else staffCache.clear();
 }
 
-async function staffRow(userId: string) {
+// { row } when the database answered (row null = no such staff), { failed } when it could not
+async function staffRow(userId: string): Promise<{ row: any; failed?: boolean }> {
   const hit = staffCache.get(userId);
-  if (hit && Date.now() - hit.at < STAFF_TTL_MS) return hit.row;
-  const { data } = await db()
-    .from('staff')
-    .select('*, restaurants(*)')
-    .eq('id', userId)
-    .maybeSingle();
+  if (hit && Date.now() - hit.at < STAFF_TTL_MS) return { row: hit.row };
+  let data = null;
+  let error = null;
+  try {
+    ({ data, error } = await db().from('staff').select('*, restaurants(*)').eq('id', userId).maybeSingle());
+  } catch (err) {
+    void err;
+    return { row: null, failed: true };
+  }
+  if (error) return { row: null, failed: true };
   if (staffCache.size > 500) staffCache.clear();
   if (data) staffCache.set(userId, { at: Date.now(), row: data });
-  return data;
+  return { row: data };
 }
 
 // Resolves the Supabase session cookie into the staff profile and restaurant.
 // cache(): within one page render (root layout + section layout) it runs once.
 export const lookupStaff = cache(async function lookupStaff(): Promise<StaffLookup> {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.getClaims();
+  let claims;
+  try {
+    claims = await supabase.auth.getClaims();
+  } catch (err) {
+    return { ok: false, reason: isUnreachable(err) ? 'unreachable' : 'none' };
+  }
+  const { data, error } = claims;
   const userId = data?.claims?.sub;
+  if (error && isUnreachable(error)) return { ok: false, reason: 'unreachable' };
   if (error || !userId) return { ok: false, reason: 'none' };
 
-  const staff = await staffRow(userId);
+  const found = await staffRow(userId);
+  if (found.failed) return { ok: false, reason: 'unreachable' };
+  const staff = found.row;
   // A login whose role no longer exists (e.g. the old queue manager) cannot use the POS
   if (!staff || !['admin', 'manager', 'waiter', 'kitchen'].includes(staff.role)) return { ok: false, reason: 'invalid' };
   if (!staff.active) return { ok: false, reason: 'deactivated' };
@@ -72,6 +95,8 @@ export async function requireStaff(): Promise<StaffContext> {
     case 'none': throw new ApiError(401, 'No token provided', SESSION_INVALID);
     case 'invalid': throw new ApiError(401, 'Invalid token', SESSION_INVALID);
     case 'deactivated': throw new ApiError(403, 'Account is deactivated', SESSION_INVALID);
+    // The login is fine; the database just can't be reached right now (no internet): never log out
+    case 'unreachable': throw new ApiError(503, 'The POS can\'t reach the database right now. Check the internet and try again.');
     default: throw new ApiError(403, 'This restaurant account is inactive. Please contact support.', SESSION_INVALID);
   }
 }

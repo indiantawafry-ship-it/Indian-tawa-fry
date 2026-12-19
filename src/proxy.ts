@@ -23,16 +23,31 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getClaims();
-  const signedIn = Boolean(data?.claims?.sub);
+  let signedIn = false;
+  let unreachable = false;
+  try {
+    const { data, error } = await supabase.auth.getClaims();
+    signedIn = Boolean(data?.claims?.sub);
+    unreachable = !signedIn && Boolean(error) && isUnreachableError(error);
+  } catch (err) {
+    unreachable = isUnreachableError(err);
+  }
   const path = request.nextUrl.pathname;
   if (!signedIn && /^\/(admin|waiter|kitchen)(\/|$)/.test(path)) {
-    const login = request.nextUrl.clone();
-    login.pathname = '/login';
-    login.search = '';
-    return NextResponse.redirect(login);
+    // Logged in, but no internet to check it: Offline Billing instead of the login page
+    const hasLogin = request.cookies.getAll().some(c => c.name.startsWith('sb-') && c.name.includes('auth-token'));
+    const to = request.nextUrl.clone();
+    to.pathname = unreachable && hasLogin ? '/offline-billing' : '/login';
+    to.search = '';
+    return NextResponse.redirect(to);
   }
   return response;
+}
+
+function isUnreachableError(err: unknown) {
+  const e = err as { name?: string; status?: number; message?: string } | null;
+  return Boolean(e) && (e!.name === 'AuthRetryableFetchError' || e!.status === 0
+    || /fetch failed|network|timed? ?out|ECONN|ENOTFOUND|EAI_AGAIN|socket|terminated/i.test(e!.message || ''));
 }
 
 export const config = {

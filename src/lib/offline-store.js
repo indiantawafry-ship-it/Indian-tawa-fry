@@ -47,7 +47,8 @@ export const listBills = async () => {
   const all = await run('bills', 'readonly', s => req(s.getAll()));
   return (all || []).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 };
-export const pendingBills = async () => (await listBills()).filter(b => b.status !== 'uploaded').reverse();
+// Waiting to upload (a bill cancelled on this PC before uploading is never sent)
+export const pendingBills = async () => (await listBills()).filter(b => b.status === 'pending' || b.status === 'failed').reverse();
 
 // Next offline bill number on this PC: OFF-1, OFF-2, ... (read + write in one transaction)
 export const nextOfflineRef = () => run('kv', 'readwrite', async (s) => {
@@ -103,6 +104,8 @@ async function doSync() {
           paymentMode: bill.paymentMode,
           place: bill.place,
           items: bill.items.map(i => ({ menuItemId: i.menuItemId, name: i.name, price: i.price, quantity: i.quantity })),
+          discount: bill.discount || null,
+          noGst: Boolean(bill.noGst),
         }),
       });
     } catch {

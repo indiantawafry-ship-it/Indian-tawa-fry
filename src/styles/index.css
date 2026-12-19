@@ -2384,3 +2384,28 @@ div.kds-dish { cursor: default; }
 /* Offline Billing: the long category row scrolls by itself instead of widening the page */
 .ob-layout > * { min-width: 0; }
 .ob-page { overflow-x: hidden; }
+.login-offline-link {
+  position: fixed; left: 0; right: 0; bottom: 44px; text-align: center;
+  color: #FBD38D; font-size: 0.85rem; font-weight: 700; text-decoration: none;
+}
+.login-offline-link:hover { text-decoration: underline; }
+
+/* Offline Billing: discount, No GST, copies, edit */
+.ob-back { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #4A5568; text-decoration: none; margin-right: 12px; }
+.ob-back:hover { color: #FF6B35; }
+.ob-editing { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 10px; border-radius: 10px; background: #FFFAF0; border: 1px solid #F6AD55; color: #9C4221; font-weight: 600; }
+.ob-editing button { display: inline-flex; align-items: center; gap: 4px; border: none; background: none; color: #C05621; font-weight: 800; cursor: pointer; }
+.ob-extras { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid #EDF2F7; margin-bottom: 6px; }
+.ob-discount { display: flex; align-items: center; gap: 8px; }
+.ob-discount .form-input { flex: 1; min-width: 0; height: 40px; }
+.ob-seg { display: inline-flex; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; }
+.ob-seg button { width: 38px; height: 38px; border: none; background: #fff; font-weight: 800; cursor: pointer; }
+.ob-seg button.active { background: #1A202C; color: #fff; }
+.ob-check { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 600; color: #4A5568; cursor: pointer; }
+.ob-check input { width: 18px; height: 18px; }
+.ob-disc { color: #2F855A; font-weight: 700; }
+.ob-copies { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 0.85rem; font-weight: 700; color: #4A5568; }
+.ob-copies span { margin-right: auto; }
+.ob-copies button { width: 36px; height: 32px; border-radius: 8px; border: 1px solid #E2E8F0; background: #fff; font-weight: 800; cursor: pointer; }
+.ob-copies button.active { background: #FF6B35; border-color: #FF6B35; color: #fff; }
+.ob-actions { display: flex; gap: 4px; flex-wrap: wrap; }

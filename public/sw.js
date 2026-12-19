@@ -2,8 +2,8 @@
  *  - keeps a copy of the Offline Billing page and the files it needs (saved while online)
  *  - with no internet, any POS page opens Offline Billing instead
  *  - everything else (data, logins, other screens) still goes to the server as normal */
-const CACHE = 'itf-offline-v1';
-const OFFLINE_PAGE = '/admin/offline-billing';
+const CACHE = 'itf-offline-v2';
+const OFFLINE_PAGE = '/offline-billing';
 const ICONS = ['/favicon.ico', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
 // Save the Offline Billing page and every script / style it loads

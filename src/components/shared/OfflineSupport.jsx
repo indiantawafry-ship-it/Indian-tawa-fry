@@ -6,7 +6,7 @@ import { CloudOffIcon } from 'lucide-react';
 import { refreshOfflineData, syncPendingBills } from '@/lib/offline-store';
 import { useServerOnline } from '@/lib/use-online';
 
-const OFFLINE_PAGE = '/admin/offline-billing';
+const OFFLINE_PAGE = '/offline-billing';
 const REFRESH_MS = 30 * 60 * 1000;
 
 // Admin / manager screens: get the PC ready for Offline Billing (saved page, menu, prices) and
