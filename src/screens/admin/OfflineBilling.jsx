@@ -9,7 +9,7 @@ import { printReceipt } from '@/components/billing/receipt';
 import { tableLabel, TABLE_SECTIONS } from '@/lib/tables';
 import { useServerOnline } from '@/lib/use-online';
 import {
-  kvGet, listBills, nextOfflineRef, pendingBills, putBill, refreshOfflineData, syncPendingBills,
+  getLiveOrders, kvGet, listBills, nextOfflineRef, pendingBills, putBill, refreshOfflineData, saveLiveOrders, syncPendingBills,
 } from '@/lib/offline-store';
 
 // Offline Billing (manager PC): works with no internet. The menu and restaurant details come
@@ -39,12 +39,15 @@ export default function OfflineBilling() {
   const [noGst, setNoGst] = useState(false);
   const [copies, setCopies] = useState(2);
   const [editing, setEditing] = useState(null); // a waiting bill being changed
+  const [live, setLive] = useState({ at: null, orders: [] }); // running orders as of the internet going
+  const [linked, setLinked] = useState(null);   // the online order this bill closes
 
   useEffect(() => { setCopies(getBillCopies()); }, []);
   const [syncing, setSyncing] = useState(false);
 
   const loadLocal = useCallback(async () => {
-    const [m, c, r, t, at, b] = await Promise.all([kvGet('menu'), kvGet('categories'), kvGet('restaurant'), kvGet('tables'), kvGet('cachedAt'), listBills()]);
+    const [m, c, r, t, at, b, l] = await Promise.all([kvGet('menu'), kvGet('categories'), kvGet('restaurant'), kvGet('tables'), kvGet('cachedAt'), listBills(), getLiveOrders()]);
+    setLive(l);
     setMenu(m || []);
     setCategories(c || []);
     setRestaurant(r || null);
@@ -72,7 +75,7 @@ export default function OfflineBilling() {
   useEffect(() => {
     (async () => {
       await loadLocal();
-      if (navigator.onLine && await refreshOfflineData()) await loadLocal();
+      if (navigator.onLine) { await Promise.all([refreshOfflineData(), saveLiveOrders()]); await loadLocal(); }
       if (navigator.onLine) sync(true);
     })();
     try { navigator.storage?.persist?.(); } catch { /* not supported */ }
@@ -82,7 +85,7 @@ export default function OfflineBilling() {
   useEffect(() => {
     if (!online) return;
     sync(true);
-    refreshOfflineData().then(ok => ok && loadLocal());
+    Promise.all([refreshOfflineData(), saveLiveOrders()]).then(() => loadLocal());
   }, [online, sync, loadLocal]);
 
   const cats = useMemo(() => {
@@ -110,9 +113,31 @@ export default function OfflineBilling() {
 
   const resetBill = () => {
     setCart([]); setPlace(''); setPayment('cash'); setNoGst(false);
-    setDiscount({ type: 'percent', value: '', reason: '' }); setEditing(null);
+    setDiscount({ type: 'percent', value: '', reason: '' }); setEditing(null); setLinked(null);
   };
+
+  // Running orders (online, before the internet went) not yet billed on this PC
+  const billedHere = new Set(bills.filter(b => b.linkedOrderId && b.status !== 'cancelled' && b.clientId !== editing?.clientId).map(b => b.linkedOrderId));
+  const running = (live.orders || []).filter(o => !billedHere.has(o._id));
+  const placeOf = (o) => (o.tableNumber && o.orderType !== 'takeaway' ? `T${tableLabel(o.tableNumber)}` : `Parcel ${o.takeawayToken || `#${o.orderNumber}`}`);
+  // Bill a running order: its dishes fill in; add what the captain served offline, then Save
+  const pickRunning = (o) => {
+    if (cart.length && !window.confirm(`Replace the dishes on this bill with ${placeOf(o)}'s online order?`)) return;
+    const lines = [];
+    o.items.forEach(i => {
+      const id = i.menuItemId || `name:${i.name}`;
+      const f = lines.find(l => l.menuItemId === id && l.price === Number(i.price));
+      if (f) f.quantity += i.quantity; else lines.push({ menuItemId: id, name: i.name, price: Number(i.price), quantity: i.quantity });
+    });
+    setCart(lines);
+    setPlace(o.tableNumber && o.orderType !== 'takeaway' ? String(o.tableNumber) : '');
+    setLinked({ _id: o._id, orderNumber: o.orderNumber, place: placeOf(o), items: lines.map(l => ({ ...l })) });
+    toast.success(`${placeOf(o)} order #${o.orderNumber} added. Add any dishes served offline, then Save & Print.`, { duration: 5000 });
+  };
+  // Online dishes taken off the bill (the upload will then ask the manager to check)
+  const fewerThanOnline = linked ? linked.items.filter(l => (cart.find(c => c.menuItemId === l.menuItemId && c.price === l.price)?.quantity || 0) < l.quantity) : [];
   const pending = bills.filter(b => b.status === 'pending' || b.status === 'failed');
+  const conflicts = bills.filter(b => b.status === 'conflict');
 
   // The bill as the receipt prints it (same layout as normal bills)
   const receiptOf = (b) => ({
@@ -150,7 +175,11 @@ export default function OfflineBilling() {
         editedAt: editing ? new Date().toISOString() : undefined,
         discount: discountGiven,
         noGst,
-        place: tableNumber ? `T${tableLabel(tableNumber)}` : 'Parcel',
+        place: linked ? linked.place : tableNumber ? `T${tableLabel(tableNumber)}` : 'Parcel',
+        linkedOrderId: linked?._id || null,
+        linkedOrderNumber: linked?.orderNumber || null,
+        linkedItems: linked?.items || null,
+        force: false,
         tableNumber,
         paymentMode: payment,
         items: cart.map(c => ({ ...c, total: Math.round(c.price * c.quantity * 100) / 100 })),
@@ -179,6 +208,7 @@ export default function OfflineBilling() {
     setEditing(b);
     setCart(b.items.map(i => ({ menuItemId: i.menuItemId, name: i.name, price: Number(i.price), quantity: i.quantity })));
     setPlace(b.tableNumber ? String(b.tableNumber) : '');
+    setLinked(b.linkedOrderId ? { _id: b.linkedOrderId, orderNumber: b.linkedOrderNumber, place: b.place, items: b.linkedItems || [] } : null);
     setPayment(b.paymentMode);
     setNoGst(Boolean(b.noGst));
     setDiscount(b.discount ? { type: b.discount.type, value: String(b.discount.value), reason: b.discount.reason || '' } : { type: 'percent', value: '', reason: '' });
@@ -192,6 +222,15 @@ export default function OfflineBilling() {
     if (editing?.clientId === b.clientId) resetBill();
     setBills(await listBills());
     toast.success(`${b.offlineRef} cancelled`);
+  };
+
+  // The upload could not be sure the bill covers the table's online order: upload it as a separate
+  // bill (the online order stays open in the POS, for the manager to bill or cancel there)
+  const uploadSeparately = async (b) => {
+    if (!window.confirm(`Upload ${b.offlineRef} as a separate bill?\n\n${b.error}\n\nOnline order #${b.linkedOrderNumber} will stay OPEN in the POS. Check it in Billing and cancel or bill it there, so the table is not charged twice.`)) return;
+    await putBill({ ...b, status: 'pending', force: true, error: '' });
+    setBills(await listBills());
+    sync(false);
   };
 
   // Backup of the waiting bills as a file (in case this browser's data is ever cleared)
@@ -216,6 +255,7 @@ export default function OfflineBilling() {
           {online ? 'Online' : 'Offline · bills are saved on this PC'}
         </span>
         <span className="ob-status-side">
+          {conflicts.length > 0 && <strong className="ob-conflict-count">{conflicts.length} to check · </strong>}
           {pending.length > 0 ? `${pending.length} ${pending.length === 1 ? 'bill' : 'bills'} waiting to upload` : 'All bills uploaded'}
           <button type="button" className="ob-mini" onClick={() => sync(false)} disabled={syncing || !online}>
             <RefreshCwIcon size={14} /> {syncing ? 'Uploading…' : 'Sync now'}
@@ -279,8 +319,33 @@ export default function OfflineBilling() {
                 <button type="button" onClick={resetBill}><XIcon size={14} /> Cancel edit</button>
               </div>
             )}
+            {running.length > 0 && !linked && (
+              <div className="ob-running">
+                <div className="ob-running-head">Running orders <span>online, as of {live.at ? new Date(live.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span></div>
+                <div className="ob-running-list">
+                  {running.map(o => (
+                    <button key={o._id} type="button" onClick={() => pickRunning(o)} title={o.items.map(i => `${i.quantity}× ${i.name}`).join(', ')}>
+                      <strong>{placeOf(o)}</strong>
+                      <span>#{o.orderNumber} · ₹{money(o.totalAmount)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {linked && (
+              <div className="ob-linked">
+                <div>
+                  <strong>{linked.place} · online order #{linked.orderNumber}</strong>
+                  <span>This bill closes that order. Add the dishes the captain served offline.</span>
+                  {fewerThanOnline.length > 0 && (
+                    <span className="ob-linked-warn">Fewer than the online order: {fewerThanOnline.map(l => l.name).join(', ')}. The upload will ask you to check.</span>
+                  )}
+                </div>
+                <button type="button" onClick={() => setLinked(null)} title="Make it a normal offline bill"><XIcon size={14} /> Unlink</button>
+              </div>
+            )}
             <label className="form-label">Table / Parcel</label>
-            <select className="form-select" value={place} onChange={e => setPlace(e.target.value)}>
+            <select className="form-select" value={place} disabled={Boolean(linked)} onChange={e => setPlace(e.target.value)}>
               <option value="">Parcel / Counter</option>
               {tablesBySection.map(s => (
                 <optgroup key={s.value} label={s.label}>
@@ -359,7 +424,7 @@ export default function OfflineBilling() {
                 {bills.slice(0, 30).map(b => (
                   <tr key={b.clientId}>
                     <td><strong>{b.offlineRef}</strong></td>
-                    <td>{b.place}</td>
+                    <td>{b.place}{b.linkedOrderNumber ? <small className="ob-order-ref"> · #{b.linkedOrderNumber}</small> : null}</td>
                     <td>₹{money(b.totalAmount)}</td>
                     <td style={{ textTransform: 'uppercase' }}>{b.paymentMode}</td>
                     <td>{new Date(b.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
@@ -368,6 +433,8 @@ export default function OfflineBilling() {
                         ? <span className="badge badge-green">Uploaded · Bill {b.serverBillNumber}</span>
                         : b.status === 'cancelled'
                           ? <span className="badge badge-gray">Cancelled</span>
+                        : b.status === 'conflict'
+                          ? <span className="badge badge-red ob-conflict" title={b.error}>Check: {b.error}</span>
                         : b.status === 'failed'
                           ? <span className="badge badge-red" title={b.error}>Not uploaded: {b.error}</span>
                           : <span className="badge badge-orange" title={b.error}>Waiting to upload</span>}
@@ -375,7 +442,10 @@ export default function OfflineBilling() {
                     <td>
                       <div className="ob-actions">
                         {b.status !== 'cancelled' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => reprint(b)}><PrinterIcon size={14} /> Reprint</button>}
-                        {(b.status === 'pending' || b.status === 'failed') && (
+                        {b.status === 'conflict' && (
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => uploadSeparately(b)}>Upload as separate bill</button>
+                        )}
+                        {(b.status === 'pending' || b.status === 'failed' || b.status === 'conflict') && (
                           <>
                             <button type="button" className="btn btn-ghost btn-sm" onClick={() => startEdit(b)}><PencilIcon size={14} /> Edit</button>
                             <button type="button" className="btn btn-ghost btn-sm" onClick={() => cancelBill(b)}><XIcon size={14} /> Cancel</button>

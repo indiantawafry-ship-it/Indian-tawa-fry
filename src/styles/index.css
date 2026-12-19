@@ -2501,3 +2501,38 @@ div.kds-dish { cursor: default; }
 .oo-table-actions { display: flex; gap: 8px; padding: 0 14px 12px; flex-wrap: wrap; }
 .oo-table-actions .oo-btn { flex: 1; }
 .oo-btn.send { border-color: #3182CE; color: #2B6CB0; }
+
+/* Offline Orders: online + offline on one table */
+.oo-badges { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.oo-badge { font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.03em; }
+.oo-badge.online { background: #EBF8FF; color: #2B6CB0; border: 1px solid #90CDF4; }
+.oo-badge.offline { background: #FFFAF0; color: #9C4221; border: 1px solid #F6AD55; }
+.oo-round-live { border: 2px solid #90CDF4; }
+.oo-round-live .oo-round-head strong { color: #2B6CB0; }
+.oo-live-state { font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; align-self: center; white-space: nowrap; }
+.oo-live-state.s-served { background: #EDF2F7; color: #718096; }
+.oo-live-state.s-ready { background: #C6F6D5; color: #22543D; }
+.oo-live-state.s-cooking { background: #E9D8FD; color: #553C9A; }
+.oo-live-state.s-waiting { background: #FEEBC8; color: #9C4221; }
+.oo-linked { margin: 10px 14px 0; padding: 8px 12px; border-radius: 10px; background: #EBF8FF; color: #2C5282; font-weight: 700; font-size: 0.85rem; }
+.oo-subhead { margin: 18px 0 8px; font-size: 1rem; font-weight: 800; color: #2D3748; font-family: Inter, sans-serif; }
+.oo-parcel { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; }
+
+/* Offline Billing: running orders from before the internet went */
+.ob-running { margin-bottom: 12px; padding: 10px; border-radius: 12px; background: #EBF8FF; border: 1px solid #90CDF4; }
+.ob-running-head { font-weight: 800; color: #2C5282; font-size: 0.85rem; margin-bottom: 8px; }
+.ob-running-head span { font-weight: 600; color: #4A5568; margin-left: 4px; }
+.ob-running-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow-y: auto; }
+.ob-running-list button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px; border-radius: 10px; border: 1px solid #90CDF4; background: #fff; cursor: pointer; font-size: 0.8rem; }
+.ob-running-list button strong { color: #2B6CB0; font-size: 0.9rem; }
+.ob-running-list button:hover { background: #BEE3F8; }
+.ob-linked { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; padding: 10px; border-radius: 12px; background: #EBF8FF; border: 2px solid #4299E1; }
+.ob-linked > div { display: flex; flex-direction: column; gap: 2px; font-size: 0.82rem; color: #2D3748; }
+.ob-linked strong { color: #2B6CB0; font-size: 0.92rem; }
+.ob-linked-warn { color: #C53030; font-weight: 700; }
+.ob-linked button { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #CBD5E0; background: #fff; border-radius: 8px; padding: 4px 8px; cursor: pointer; font-size: 0.78rem; white-space: nowrap; }
+.ob-conflict { text-transform: none; white-space: normal; max-width: 320px; display: inline-block; text-align: left; line-height: 1.3; }
+.ob-conflict-count { color: #C53030; }
+.ob-order-ref { color: #2B6CB0; font-weight: 700; }
+.oo-badge.closed { background: #FFF5F5; color: #C53030; border: 1px solid #FEB2B2; }
+.oo-closed-note { margin: 10px 14px 0; padding: 10px 12px; border-radius: 10px; background: #FFF5F5; border: 1px solid #FEB2B2; color: #742A2A; font-size: 0.85rem; line-height: 1.4; }

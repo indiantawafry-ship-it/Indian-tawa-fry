@@ -3,7 +3,7 @@
  *    files they need (saved while online)
  *  - with no internet, captain screens open Offline Orders, every other POS page Offline Billing
  *  - everything else (data, logins, other screens) still goes to the server as normal */
-const CACHE = 'itf-offline-v3';
+const CACHE = 'itf-offline-v4';
 const OFFLINE_PAGE = '/offline-billing';
 const ORDERS_PAGE = '/offline-orders';
 const PAGES = [OFFLINE_PAGE, ORDERS_PAGE];

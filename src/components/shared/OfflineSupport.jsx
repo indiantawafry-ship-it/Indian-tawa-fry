@@ -1,19 +1,42 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { CloudOffIcon } from 'lucide-react';
-import { refreshOfflineData, syncPendingBills } from '@/lib/offline-store';
+import { refreshOfflineData, saveLiveOrders, syncPendingBills } from '@/lib/offline-store';
 import { useServerOnline } from '@/lib/use-online';
+import { useSocket } from '../../context/SocketContext';
 
-const REFRESH_MS = 30 * 60 * 1000;
+const REFRESH_MS = 30 * 60 * 1000;   // menu, prices, offline pages
+const ORDERS_MS = 60 * 1000;          // safety net for the running-orders copy
+const ORDER_EVENTS = ['new-order', 'order-updated', 'order-status-updated', 'items-ready', 'items-served',
+  'items-cancelled', 'table-shifted', 'bill-created', 'table-updated'];
 
-// Admin / manager screens: get the PC ready for Offline Billing (saved page, menu, prices) and
-// upload offline bills when the internet is back. With no internet, a banner points to it.
+// Staff screens: keep this device ready for the offline screens (saved pages, menu, prices, and a
+// copy of every running order, refreshed on each change), upload offline bills when the internet
+// is back, and show a banner pointing to the offline screen when it is down.
 // offlinePath: Offline Billing (manager PC) or Offline Orders (captain phone)
 export default function OfflineSupport({ offlinePath = '/offline-billing', label = 'Offline Billing', action = 'Keep billing' }) {
   const pathname = usePathname();
   const online = useServerOnline(30000);
+  const socket = useSocket();
+  const pending = useRef(null);
+
+  // Copy of the running orders: on every order change (a moment later, to group bursts)
+  useEffect(() => {
+    const save = () => {
+      clearTimeout(pending.current);
+      pending.current = setTimeout(() => { if (navigator.onLine) saveLiveOrders(); }, 1500);
+    };
+    save();
+    const t = setInterval(() => { if (navigator.onLine) saveLiveOrders(); }, ORDERS_MS);
+    if (socket) ORDER_EVENTS.forEach(e => socket.on(e, save));
+    return () => {
+      clearInterval(t);
+      clearTimeout(pending.current);
+      if (socket) ORDER_EVENTS.forEach(e => socket.off(e, save));
+    };
+  }, [socket]);
 
   useEffect(() => {
     // Only the real (built) app; the development server changes its files all the time
