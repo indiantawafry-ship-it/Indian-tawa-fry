@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   ArrowLeftIcon, CheckIcon, ClipboardListIcon, CloudIcon, CloudOffIcon, LayoutGridIcon, MegaphoneIcon, MinusIcon, PlusIcon,
-  SearchIcon, SendIcon, ShoppingBagIcon, Trash2Icon,
+  SearchIcon, SendIcon, Trash2Icon,
 } from 'lucide-react';
 import { tableLabel, TABLE_SECTIONS } from '@/lib/tables';
 import { useServerOnline } from '@/lib/use-online';
@@ -61,7 +61,6 @@ export default function OfflineOrders() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [sending, setSending] = useState(null);
-  const [pendingParcel, setPendingParcel] = useState(null); // a new parcel, until its first round is saved
 
   const loadLocal = useCallback(async () => {
     const [m, c, t, o, l] = await Promise.all([kvGet('menu'), kvGet('categories'), kvGet('tables'), listOrders(), getLiveOrders()]);
@@ -162,20 +161,11 @@ export default function OfflineOrders() {
     setCurrentKey(e.key);
     if (e.live || e.local) setView('table'); else startTaking();
   };
-  const openParcel = () => {
-    const name = window.prompt('Parcel name (optional)') ?? null;
-    if (name === null) return;
-    const rec = { id: newId(), place: `Parcel${name.trim() ? ` · ${name.trim()}` : ''}`, tableNumber: null, rounds: [], status: 'open', createdAt: new Date().toISOString() };
-    setPendingParcel(rec);
-    setCurrentKey(`o-${rec.id}`);
-    startTaking();
-  };
-
   const saveRound = async () => {
     if (!cart.length) { toast.error('Add at least one dish'); return; }
     const now = new Date().toISOString();
     const entry = current;
-    let base = entry?.local || (pendingParcel && currentKey === `o-${pendingParcel.id}` ? pendingParcel : null);
+    let base = entry?.local || null;
     if (!base && !entry) { toast.error('Choose the table first'); return; }
     if (!base) {
       base = {
@@ -189,7 +179,6 @@ export default function OfflineOrders() {
     const round = { n: base.rounds.length + 1, at: now, items: cart, note: note.trim() };
     const saved = { ...base, rounds: [...base.rounds, round], updatedAt: now };
     await putOrder(saved);
-    setPendingParcel(null);
     const fresh = await listOrders();
     setOrders(fresh);
     setCurrentKey(entry && entry.kind === 'table' ? entry.key : (entry?.live ? entry.key : `o-${saved.id}`));
@@ -393,7 +382,7 @@ export default function OfflineOrders() {
 
   // ── Take an order / add a round ──
   if (view === 'take') {
-    const place = current?.place || pendingParcel?.place || '';
+    const place = current?.place || '';
     const roundNo = (current?.local?.rounds.length || 0) + 1;
     return (
       <div className="oo-page oo-take">
@@ -472,7 +461,6 @@ export default function OfflineOrders() {
         <div className="page-body">
           <div className="oo-tables-bar">
             <TableSectionSelect value={section} onChange={setSection} counts={counts} />
-            <button type="button" className="oo-btn ghost" onClick={openParcel}><ShoppingBagIcon size={16} /> Parcel</button>
           </div>
           <div className="wt-legend" style={{ marginBottom: 12 }}>
             <span className="wt-legend-dot" style={{ background: '#38a169' }} /><span>{tableEntries.length - busyHere} Free</span>
