@@ -30,8 +30,9 @@ export function createRealtimeSocket() {
       });
       if (!res.ok || closed) return;
       const { topics = [] } = await res.json();
+      if (!topics.length || closed) return; // signed out: nothing to listen to
       const supabase = getSupabaseBrowser();
-      // Uses the signed-in staff member's access token, or the anon key (public menu)
+      // Uses the signed-in staff member's short pass (/api/realtime/token)
       await supabase.realtime.setAuth();
       if (closed) return;
       topics.forEach(topic => {
@@ -65,6 +66,7 @@ export function createRealtimeSocket() {
     disconnect() {
       closed = true;
       handlers.clear();
+      if (!channels.length) return;
       const supabase = getSupabaseBrowser();
       channels.splice(0).forEach(ch => supabase.removeChannel(ch));
     },

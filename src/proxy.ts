@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { isHttps, safeCookie } from '@/lib/supabase/cookie-safety';
 
 // Keeps the Supabase Auth session cookie fresh on every request and sends signed-out
 // visitors of the staff areas to /login. Role checks happen in the server layouts and in
@@ -10,6 +11,7 @@ export async function proxy(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return response;
 
+  const https = isHttps(request.headers, request.nextUrl.protocol);
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll() {
@@ -18,7 +20,7 @@ export async function proxy(request: NextRequest) {
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, safeCookie(options, https)));
       },
     },
   });

@@ -3,9 +3,18 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { getSupabaseBrowser } from '@/lib/supabase/browser';
+import { forgetRealtimePass } from '@/lib/supabase/browser';
 
 const AuthContext = createContext();
+
+// Only the server can remove the login cookie. Logging out with no internet is remembered on this
+// device and finished as soon as the server answers, so the login never comes back by itself.
+const LOGOUT_KEY = 'pos.logoutPending';
+const logoutPending = {
+  get: () => { try { return localStorage.getItem(LOGOUT_KEY) === '1'; } catch { return false; } },
+  set: (on) => { try { if (on) localStorage.setItem(LOGOUT_KEY, '1'); else localStorage.removeItem(LOGOUT_KEY); } catch { /* storage off */ } },
+};
+const serverLogout = () => axios.post('/api/auth/logout').then(() => logoutPending.set(false)).catch(() => {});
 
 const SESSION_EXPIRED_MESSAGE = 'Session expired. Please log in again.';
 
@@ -32,15 +41,15 @@ export function AuthProvider({ children, initialUser = null, initialRestaurant =
   const logout = useCallback(() => {
     setUser(null);
     setRestaurantState(null);
-    // Clear the cookies on the server and the browser client's copy of the session
-    axios.post('/api/auth/logout').catch(() => {});
-    getSupabaseBrowser().auth.signOut({ scope: 'local' }).catch(() => {});
+    forgetRealtimePass();
+    logoutPending.set(true);
+    return serverLogout();
   }, []);
 
   // Log out, tell the user why, and send them to the login page.
-  const expireSession = useCallback(() => {
-    logout();
+  const expireSession = useCallback(async () => {
     toast.error(SESSION_EXPIRED_MESSAGE, { id: 'session-expired' });
+    await logout();
     if (!window.location.pathname.startsWith('/login')) window.location.assign('/login');
   }, [logout]);
 
@@ -62,6 +71,19 @@ export function AuthProvider({ children, initialUser = null, initialRestaurant =
   }, [expireSession, user]);
 
   useEffect(() => {
+    const finish = () => { if (logoutPending.get()) serverLogout(); };
+    window.addEventListener('online', finish);
+    return () => window.removeEventListener('online', finish);
+  }, []);
+
+  useEffect(() => {
+    // Logged out while there was no internet: finish that first
+    if (logoutPending.get()) {
+      setUser(null);
+      setRestaurantState(null);
+      serverLogout().finally(() => setLoading(false));
+      return;
+    }
     if (initialUser) {
       // Confirm the login is still valid and refresh restaurant details (GST rate, address…).
       axios.get('/api/auth/me')
@@ -79,8 +101,8 @@ export function AuthProvider({ children, initialUser = null, initialRestaurant =
 
   const login = async (email, password) => {
     const res = await axios.post('/api/auth/login', { email, password });
-    // Let the browser Supabase client (Realtime) pick up the new session cookies
-    await getSupabaseBrowser().auth.getSession().catch(() => {});
+    logoutPending.set(false);
+    forgetRealtimePass(); // live updates connect as this person
     setUser(res.data.user);
     setRestaurantState(res.data.restaurant || null);
     return res.data.user;
