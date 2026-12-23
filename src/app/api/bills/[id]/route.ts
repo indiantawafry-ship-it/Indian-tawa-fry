@@ -4,6 +4,7 @@ import { getBill, getOrder } from '@/server/data';
 import { ApiError, isUuid, json, readBody, route } from '@/server/http';
 import { broadcast, staffMessage } from '@/server/realtime';
 import { billDiscount, computeTotals } from '@/lib/billing-math';
+import { billedPrice, billLines, lineKey } from '@/lib/bill-lines';
 import { normaliseDiscount } from '@/server/billing';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -20,7 +21,7 @@ export const GET = route(async (_req, { id }) => {
 //   PUT { items: [{ name, quantity, price? , menuItemId? }], expectedUpdatedAt }
 //   optional: discount { type: 'percent' | 'amount', value, reason } (null = no discount), noGst
 // The SAME bill is updated (same Bill No, same order): no new bill. A dish already on the bill
-// keeps its billed price; a dish added from the menu gets today's menu price. Without `discount`
+// keeps its billed price (`price` says which line, when a dish is there at two prices); a dish added from the menu gets today's menu price. Without `discount`
 // / `noGst` the bill keeps its discount and GST rate, worked out again on the new amount.
 export const PUT = route(async (req, { id }) => {
   const ctx = await requireManager();
@@ -33,7 +34,7 @@ export const PUT = route(async (req, { id }) => {
   if (!wanted.length) throw new ApiError(400, 'A bill needs at least one dish');
 
   // Prices: what the bill already charged for that dish, else the menu price
-  const billedPrice = new Map<string, number>(bill.items.map((i: any) => [String(i.name).toLowerCase(), Number(i.price)]));
+  const onBill = billLines(bill.items);
   const menuIds = wanted.map((w: any) => w.menuItemId).filter((x: unknown) => isUuid(x));
   const menu = menuIds.length
     ? ((await db().from('menu_items').select('id, name, price').eq('restaurant_id', ctx.restaurantId).in('id', menuIds)).data || [])
@@ -45,9 +46,13 @@ export const PUT = route(async (req, { id }) => {
     const fromMenu = isUuid(w?.menuItemId) ? menu.find((m: any) => m.id === w.menuItemId) : null;
     const name = String(fromMenu?.name ?? w?.name ?? '').trim().slice(0, 120);
     if (!name) throw new ApiError(400, 'Dish name missing');
-    const price = billedPrice.get(name.toLowerCase()) ?? (fromMenu ? Number(fromMenu.price) : NaN);
+    const billed = billedPrice(onBill, name, w?.price);
+    if (billed.onBill && billed.price === null) {
+      throw new ApiError(409, `${name} is on this bill at two prices. Refresh the page and edit the bill again.`);
+    }
+    const price = billed.price ?? (fromMenu ? Number(fromMenu.price) : NaN);
     if (!Number.isFinite(price) || price < 0) throw new ApiError(400, `"${name}" is not on the menu`);
-    const key = name.toLowerCase();
+    const key = lineKey(name, price);
     const cur = merged.get(key);
     if (cur) cur.quantity += quantity;
     else merged.set(key, { name, quantity, price });

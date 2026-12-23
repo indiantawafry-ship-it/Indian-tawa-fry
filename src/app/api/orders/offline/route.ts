@@ -4,6 +4,7 @@ import { getOrder } from '@/server/data';
 import { ApiError, isUuid, json, readBody, route } from '@/server/http';
 import { resolveOrderTable } from '@/server/orders';
 import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
+import { priceFromMenu, type OfflineItem } from '@/lib/offline-prices';
 import { tableLabel } from '@/lib/tables';
 
 // "Send to POS" from a captain's Offline Orders (phone), once the internet is back, for a table
@@ -11,6 +12,7 @@ import { tableLabel } from '@/lib/tables';
 // (the captain told the kitchen), so they come in as Served: the kitchen is not asked to cook them
 // again, and the manager bills the table in normal Billing.
 //   POST { clientId, tableNumber | null, place, createdAt, items: [{ menuItemId, name, price, quantity }], notes,
+//          (the prices are not used: the server takes them from the menu)
 //          linkedOrderId: the online order the table already had (or null) }
 // clientId makes it safe to retry: the same offline order is only ever added once.
 export const POST = route(async (req) => {
@@ -21,7 +23,7 @@ export const POST = route(async (req) => {
   if (!/^[A-Za-z0-9-]{8,80}$/.test(clientId)) throw new ApiError(400, 'Invalid offline order id');
 
   type RawItem = { menuItemId?: unknown; name?: unknown; price?: unknown; quantity?: unknown };
-  const items = (Array.isArray(body.items) ? body.items.slice(0, 100) : []).map((i: RawItem) => ({
+  let items: OfflineItem[] = (Array.isArray(body.items) ? body.items.slice(0, 100) : []).map((i: RawItem) => ({
     menu_item_id: isUuid(String(i?.menuItemId || '')) ? String(i.menuItemId) : null,
     name: String(i?.name || '').trim().slice(0, 120),
     price: Math.round(Number(i?.price) * 100) / 100,
@@ -31,12 +33,13 @@ export const POST = route(async (req) => {
     i.name && Number.isFinite(i.price) && i.price >= 0 && i.price <= 100000 && i.quantity >= 1 && i.quantity <= 999);
   if (!items.length) throw new ApiError(400, 'This offline order has no dishes');
 
-  // A menu item deleted since then stays on the order by name only
-  const ids = items.map((i: { menu_item_id: string | null }) => i.menu_item_id).filter(Boolean);
-  if (ids.length) {
-    const known = new Set(((await db().from('menu_items').select('id').eq('restaurant_id', ctx.restaurantId).in('id', ids)).data || []).map(r => r.id));
-    items.forEach((i: { menu_item_id: string | null }) => { if (i.menu_item_id && !known.has(i.menu_item_id)) i.menu_item_id = null; });
+  // Name and price always come from the menu, never from the phone (as in a normal order)
+  const menu = (must(await db().from('menu_items').select('id, name, price').eq('restaurant_id', ctx.restaurantId)) || []) as { id: string; name: string; price: number }[];
+  const priced = priceFromMenu(items, menu);
+  if (priced.missing.length) {
+    throw new ApiError(400, `Not on the menu any more: ${priced.missing.slice(0, 5).join(', ')}. Ask the manager to add ${priced.missing.length > 1 ? 'them' : 'it'} to the menu, then send again.`);
   }
+  items = priced.items;
 
   // Where the dishes go. They are only ever added to an order that is provably the same table's:
   //  - the online order this table had (linkedOrderId), if it is still open at its table -> that order

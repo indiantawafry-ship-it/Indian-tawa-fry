@@ -292,7 +292,7 @@ export default function OrderModal({ table, onClose, onSuccess }) {
         {cart.length > 0 && (
           <button className="mobile-cart-bar" onClick={() => setMobileCartOpen(true)}>
             <span>{cart.length} item{cart.length > 1 ? 's' : ''}</span>
-            <span>View Cart · ₹{cartTotal + Math.round(cartTotal * 0.05)} ▲</span>
+            <span>View Cart · ₹{cartTotal + Math.round(cartTotal * gstRate / 100)} ▲</span>
           </button>
         )}
 

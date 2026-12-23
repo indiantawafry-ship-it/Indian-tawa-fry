@@ -5,6 +5,7 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import { XIcon } from 'lucide-react';
 import { billDiscount, computeTotals, printReceipt, receiptBillNo } from './receipt';
+import { billLines, lineKey } from '@/lib/bill-lines';
 import { tableLabel } from '@/lib/tables';
 import DiscountBox from './DiscountBox';
 
@@ -16,17 +17,8 @@ import DiscountBox from './DiscountBox';
  * are worked out again on the new amount.
  */
 export default function EditBillModal({ bill, restaurant, onClose, onSaved }) {
-  // One line per dish (the bill may list the same dish in more than one batch)
-  const [lines, setLines] = useState(() => {
-    const m = new Map();
-    for (const i of bill.items || []) {
-      const key = i.name.toLowerCase();
-      const cur = m.get(key);
-      if (cur) cur.quantity += Number(i.quantity) || 0;
-      else m.set(key, { name: i.name, price: Number(i.price) || 0, quantity: Number(i.quantity) || 0 });
-    }
-    return [...m.values()];
-  });
+  // One line per dish and price (the bill may list the same dish in more than one batch)
+  const [lines, setLines] = useState(() => billLines(bill.items).map(l => ({ ...l, key: lineKey(l.name, l.price) })));
   const [menu, setMenu] = useState([]);
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
@@ -35,14 +27,16 @@ export default function EditBillModal({ bill, restaurant, onClose, onSaved }) {
     axios.get('/api/menu?available=true').then(r => setMenu(r.data || [])).catch(() => toast.error('Could not load the menu'));
   }, []);
 
-  const changeQty = (name, delta) => setLines(prev => prev
-    .map(l => (l.name === name ? { ...l, quantity: Math.max(0, l.quantity + delta) } : l)));
-  const removeLine = (name) => setLines(prev => prev.map(l => (l.name === name ? { ...l, quantity: 0 } : l)));
+  const changeQty = (key, delta) => setLines(prev => prev
+    .map(l => (l.key === key ? { ...l, quantity: Math.max(0, l.quantity + delta) } : l)));
+  const removeLine = (key) => setLines(prev => prev.map(l => (l.key === key ? { ...l, quantity: 0 } : l)));
   const addDish = (m) => {
     setLines(prev => {
-      const found = prev.find(l => l.name.toLowerCase() === m.name.toLowerCase());
+      // Already on the bill: one more at its billed price (at two prices: the one that is today's price)
+      const same = prev.filter(l => l.name.trim().toLowerCase() === m.name.trim().toLowerCase());
+      const found = same.find(l => l.price === Number(m.price)) || same.at(-1);
       if (found) return prev.map(l => (l === found ? { ...l, quantity: l.quantity + 1 } : l));
-      return [...prev, { name: m.name, price: Number(m.price) || 0, quantity: 1, menuItemId: m._id, added: true }];
+      return [...prev, { key: lineKey(m.name, m.price), name: m.name, price: Number(m.price) || 0, quantity: 1, menuItemId: m._id, added: true }];
     });
     setSearch('');
   };
@@ -67,8 +61,7 @@ export default function EditBillModal({ bill, restaurant, onClose, onSaved }) {
     || (discount?.reason || '') !== (hadType ? bill.discountReason || '' : '')
     || gstRate !== Number(bill.gstRate);
   const changed = discountChanged || totals.totalAmount !== Number(bill.totalAmount)
-    || JSON.stringify(kept.map(l => [l.name, l.quantity])) !== JSON.stringify(
-      (bill.items || []).reduce((acc, i) => { const f = acc.find(a => a[0] === i.name); if (f) f[1] += i.quantity; else acc.push([i.name, i.quantity]); return acc; }, []));
+    || JSON.stringify(kept.map(l => [l.key, l.quantity])) !== JSON.stringify(billLines(bill.items).map(l => [lineKey(l.name, l.price), l.quantity]));
 
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -87,7 +80,7 @@ export default function EditBillModal({ bill, restaurant, onClose, onSaved }) {
     try {
       const res = await axios.put(`/api/bills/${bill._id}`, {
         expectedUpdatedAt: bill.updatedAt,
-        items: kept.map(l => ({ name: l.name, quantity: l.quantity, ...(l.menuItemId ? { menuItemId: l.menuItemId } : {}) })),
+        items: kept.map(l => ({ name: l.name, price: l.price, quantity: l.quantity, ...(l.menuItemId ? { menuItemId: l.menuItemId } : {}) })),
         discount,
         noGst,
       });
@@ -119,7 +112,7 @@ export default function EditBillModal({ bill, restaurant, onClose, onSaved }) {
 
           <div style={{ border: '1px solid #EDF2F7', borderRadius: 10, overflow: 'hidden', marginBottom: 12 }}>
             {lines.map(l => (
-              <div key={l.name} style={{
+              <div key={l.key} style={{
                 display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderBottom: '1px solid #EDF2F7',
                 opacity: l.quantity === 0 ? 0.45 : 1, background: l.added ? '#F0FFF4' : 'white',
               }}>
@@ -127,13 +120,13 @@ export default function EditBillModal({ bill, restaurant, onClose, onSaved }) {
                   <div style={{ fontWeight: 600, fontSize: 14, textDecoration: l.quantity === 0 ? 'line-through' : 'none' }}>{l.name}</div>
                   <div className="text-sm text-muted">₹{l.price} each{l.added ? ' · added' : ''}{l.quantity === 0 ? ' · removed' : ''}</div>
                 </div>
-                <button type="button" style={qtyBtn} onClick={() => changeQty(l.name, -1)} aria-label={`One less ${l.name}`}>−</button>
+                <button type="button" style={qtyBtn} onClick={() => changeQty(l.key, -1)} aria-label={`One less ${l.name}`}>−</button>
                 <span style={{ minWidth: 24, textAlign: 'center', fontWeight: 700 }}>{l.quantity}</span>
-                <button type="button" style={qtyBtn} onClick={() => changeQty(l.name, 1)} aria-label={`One more ${l.name}`}>+</button>
+                <button type="button" style={qtyBtn} onClick={() => changeQty(l.key, 1)} aria-label={`One more ${l.name}`}>+</button>
                 <strong style={{ minWidth: 70, textAlign: 'right' }}>₹{(l.price * l.quantity).toFixed(2)}</strong>
                 {l.quantity > 0 && (
                   <button type="button" className="btn btn-ghost btn-sm" style={{ color: '#E53E3E', padding: '2px 8px' }}
-                    onClick={() => removeLine(l.name)}>Remove</button>
+                    onClick={() => removeLine(l.key)}>Remove</button>
                 )}
               </div>
             ))}
