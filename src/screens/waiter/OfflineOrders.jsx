@@ -189,6 +189,10 @@ export default function OfflineOrders() {
 
   // Billed by the manager (Offline Billing): the whole table, online part included, is done here
   const markBilled = async (e) => {
+    // One question first: a table marked billed by mistake would take its offline dishes with it
+    const offline = e.local ? amountOf(offlineItems(e.local)) : 0;
+    if (!window.confirm(`Has the manager already billed ${e.place}?\n\n${offline > 0
+      ? `₹${money(offline)} of offline dishes will NOT be sent to the POS.\n\n` : ''}OK = yes, it is billed\nCancel = go back`)) return;
     const now = new Date().toISOString();
     const rec = e.local || {
       id: newId(), place: e.place, tableNumber: e.tableNumber, rounds: [], createdAt: now,
