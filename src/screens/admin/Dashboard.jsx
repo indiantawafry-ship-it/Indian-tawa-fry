@@ -6,12 +6,18 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 
 import { useNavigate } from '@/lib/router';
 import { useAuth } from '../../context/AuthContext';
+import { useSocket } from '../../context/SocketContext';
 import { CircleCheckIcon, CircleDotIcon, ClipboardListIcon, HourglassIcon, IndianRupeeIcon } from 'lucide-react';
 import { TABLE_SECTIONS, tableLabel } from '@/lib/tables';
 import { businessInstant } from '@/lib/business-day';
 import TableSectionSelect, { useTableSection } from '../../components/shared/TableSectionSelect';
 
+// Anything that changes the figures: orders, dishes, bills, tables
+const LIVE_EVENTS = ['new-order', 'order-updated', 'order-status-updated', 'items-served', 'items-cancelled',
+  'table-shifted', 'table-updated', 'bill-created', 'bill-updated'];
+
 export default function Dashboard() {
+  const socket = useSocket();
   const navigate = useNavigate();
   const { restaurant, user } = useAuth();
   // The manager doesn't see monthly revenue (admin only)
@@ -46,8 +52,16 @@ export default function Dashboard() {
     };
     load();
     const interval = setInterval(load, 30000);
-    return () => clearInterval(interval);
-  }, []);
+    // At once on every order / bill (a moment later, to group bursts); the timer is the safety net
+    let soon = null;
+    const refresh = () => { clearTimeout(soon); soon = setTimeout(load, 700); };
+    if (socket) LIVE_EVENTS.forEach(e => socket.on(e, refresh));
+    return () => {
+      clearInterval(interval);
+      clearTimeout(soon);
+      if (socket) LIVE_EVENTS.forEach(e => socket.off(e, refresh));
+    };
+  }, [socket]);
 
   if (loading) return <div className="loading-center"><div className="spinner"></div></div>;
 

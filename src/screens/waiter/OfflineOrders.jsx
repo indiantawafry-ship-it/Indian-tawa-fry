@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   ArrowLeftIcon, CheckIcon, ClipboardListIcon, CloudIcon, CloudOffIcon, LayoutGridIcon, MegaphoneIcon, MinusIcon, PlusIcon,
@@ -41,6 +41,25 @@ function combinedLines(entry) {
   return [...map.values()];
 }
 const offlineItems = (local) => (local?.rounds || []).flatMap(r => r.items);
+
+// One dish line. Memo: a tap redraws only that dish, not the whole menu (slow phones)
+const DishRow = memo(function DishRow({ m, q, onQty }) {
+  return (
+    <li className={q ? 'in-cart' : ''}>
+      <span className={`ob-veg ${m.isVeg ? 'veg' : 'nonveg'}`} />
+      <span className="oo-menu-name" onClick={() => onQty(m, 1)}>{m.name}<small>₹{Number(m.price)}</small></span>
+      {q ? (
+        <span className="oo-step">
+          <button type="button" onClick={() => onQty(m, -1)} aria-label="Less"><MinusIcon size={16} /></button>
+          <strong>{q}</strong>
+          <button type="button" onClick={() => onQty(m, 1)} aria-label="More"><PlusIcon size={16} /></button>
+        </span>
+      ) : (
+        <button type="button" className="oo-add" onClick={() => onQty(m, 1)}>Add</button>
+      )}
+    </li>
+  );
+});
 
 export default function OfflineOrders() {
   const online = useServerOnline();
@@ -145,11 +164,11 @@ export default function OfflineOrders() {
   }, [menu, search, category]);
 
   const qtyInCart = (id) => cart.find(c => c.menuItemId === id)?.quantity || 0;
-  const changeQty = (m, d) => setCart(prev => {
+  const changeQty = useCallback((m, d) => setCart(prev => {
     const f = prev.find(c => c.menuItemId === m._id);
     if (!f) return d > 0 ? [...prev, { menuItemId: m._id, name: m.name, price: Number(m.price), quantity: 1 }] : prev;
     return prev.map(c => (c.menuItemId === m._id ? { ...c, quantity: c.quantity + d } : c)).filter(c => c.quantity > 0);
-  });
+  }), []);
 
   const goHome = () => { setView('home'); setCurrentKey(null); };
   const startTaking = () => { setCart([]); setNote(''); setSearch(''); setCategory(''); setView('take'); };
@@ -411,24 +430,7 @@ export default function OfflineOrders() {
           </div>
         ) : (
           <ul className="oo-menu">
-            {shownMenu.map(m => {
-              const q = qtyInCart(m._id);
-              return (
-                <li key={m._id} className={q ? 'in-cart' : ''}>
-                  <span className={`ob-veg ${m.isVeg ? 'veg' : 'nonveg'}`} />
-                  <span className="oo-menu-name" onClick={() => changeQty(m, 1)}>{m.name}<small>₹{Number(m.price)}</small></span>
-                  {q ? (
-                    <span className="oo-step">
-                      <button type="button" onClick={() => changeQty(m, -1)} aria-label="Less"><MinusIcon size={16} /></button>
-                      <strong>{q}</strong>
-                      <button type="button" onClick={() => changeQty(m, 1)} aria-label="More"><PlusIcon size={16} /></button>
-                    </span>
-                  ) : (
-                    <button type="button" className="oo-add" onClick={() => changeQty(m, 1)}>Add</button>
-                  )}
-                </li>
-              );
-            })}
+            {shownMenu.map(m => <DishRow key={m._id} m={m} q={qtyInCart(m._id)} onQty={changeQty} />)}
             {!shownMenu.length && <li className="text-muted" style={{ justifyContent: 'center' }}>No dish found.</li>}
           </ul>
         )}

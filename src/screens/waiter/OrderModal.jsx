@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { VegBadge } from '../admin/Menu';
@@ -25,6 +25,39 @@ const cartFromOrder = (order) => {
   });
   return merged;
 };
+
+// One dish card. Memo: a tap redraws only that dish, not all 196 (slow phones)
+const DishCard = memo(function DishCard({ item, quantity, codeHit, color, onAdd, onQty }) {
+  return (
+    <div data-code-hit={codeHit || undefined} style={{
+      border: `2px solid ${quantity ? '#FF6B35' : codeHit ? '#D69E2E' : '#E2E8F0'}`,
+      borderRadius: 10, padding: 14, background: quantity ? '#fff3ee' : codeHit ? '#FFFBEA' : 'white',
+      transition: 'all 0.2s', cursor: 'pointer'
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+        <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', color: color, letterSpacing: '0.05em' }}>{item.category}</div>
+        <strong style={{ color: '#FF6B35', fontSize: 14 }}>₹{item.price}</strong>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+        <VegBadge isVeg={item.isVeg !== false} size={13} />
+        <div style={{ fontWeight: 700, fontSize: 13 }}>{item.name}</div>
+        {item.code && <span style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 800, color: '#475569', background: '#F1F5F9', borderRadius: 4, padding: '1px 5px' }}>#{item.code}</span>}
+      </div>
+      <div style={{ fontSize: 11, color: '#718096', marginBottom: 10 }}>{item.description}</div>
+      {quantity ? (
+        <div className="qty-control" style={{ justifyContent: 'center' }}>
+          <button className="qty-btn" onClick={() => onQty(item.name, -1)}>−</button>
+          <span className="qty-num">{quantity}</span>
+          <button className="qty-btn" onClick={() => onQty(item.name, 1)}>+</button>
+        </div>
+      ) : (
+        <button className="btn btn-primary w-full" style={{ fontSize: 12, padding: '6px 10px' }} onClick={() => onAdd(item)}>
+          + Add
+        </button>
+      )}
+    </div>
+  );
+});
 
 export default function OrderModal({ table, onClose, onSuccess }) {
   const { restaurant, user } = useAuth();
@@ -76,7 +109,7 @@ export default function OrderModal({ table, onClose, onSuccess }) {
   const codeHits = filtered.filter(i => isExactCode(i, search)).length;
   useEffect(() => { if (codeHits) showCodeHit(); }, [search, codeHits]);
 
-  const addToCart = (item) => {
+  const addToCart = useCallback((item) => {
     setCart(prev => {
       const existing = prev.find(c => c.menuItemId === item._id || c.name === item.name);
       if (existing) {
@@ -84,7 +117,7 @@ export default function OrderModal({ table, onClose, onSuccess }) {
       }
       return [...prev, { menuItemId: item._id, name: item.name, price: item.price, quantity: 1, notes: '' }];
     });
-  };
+  }, []);
 
   // Already sent to the kitchen: how many
   // Kitchen display: how many of this dish the kitchen has ticked Ready (not served yet)
@@ -119,6 +152,11 @@ export default function OrderModal({ table, onClose, onSuccess }) {
       return updated.filter(c => c.quantity > 0);
     });
   };
+
+  // The same function on every draw (so dish cards don't redraw), always using the current cart
+  const latestUpdateQty = useRef(updateQty);
+  useEffect(() => { latestUpdateQty.current = updateQty; });
+  const changeDishQty = useCallback((name, delta) => latestUpdateQty.current(name, delta), []);
 
   const openNote = (item) => {
     setNoteModal(item.name);
@@ -250,38 +288,10 @@ export default function OrderModal({ table, onClose, onSuccess }) {
           <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
             {menuLoading ? <SkeletonCards count={9} height={132} label="Loading menu…" /> : (<>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
-              {filtered.map(item => {
-                const inCart = cart.find(c => c.name === item.name);
-                return (
-                  <div key={item._id} data-code-hit={isExactCode(item, search) || undefined} style={{
-                    border: `2px solid ${inCart ? '#FF6B35' : isExactCode(item, search) ? '#D69E2E' : '#E2E8F0'}`,
-                    borderRadius: 10, padding: 14, background: inCart ? '#fff3ee' : isExactCode(item, search) ? '#FFFBEA' : 'white',
-                    transition: 'all 0.2s', cursor: 'pointer'
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-                      <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', color: categoryColor(item.category), letterSpacing: '0.05em' }}>{item.category}</div>
-                      <strong style={{ color: '#FF6B35', fontSize: 14 }}>₹{item.price}</strong>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                      <VegBadge isVeg={item.isVeg !== false} size={13} />
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>{item.name}</div>
-                      {item.code && <span style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 800, color: '#475569', background: '#F1F5F9', borderRadius: 4, padding: '1px 5px' }}>#{item.code}</span>}
-                    </div>
-                    <div style={{ fontSize: 11, color: '#718096', marginBottom: 10 }}>{item.description}</div>
-                    {inCart ? (
-                      <div className="qty-control" style={{ justifyContent: 'center' }}>
-                        <button className="qty-btn" onClick={() => updateQty(item.name, -1)}>−</button>
-                        <span className="qty-num">{inCart.quantity}</span>
-                        <button className="qty-btn" onClick={() => updateQty(item.name, 1)}>+</button>
-                      </div>
-                    ) : (
-                      <button className="btn btn-primary w-full" style={{ fontSize: 12, padding: '6px 10px' }} onClick={() => addToCart(item)}>
-                        + Add
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+              {filtered.map(item => (
+                <DishCard key={item._id} item={item} quantity={cart.find(c => c.name === item.name)?.quantity || 0}
+                  codeHit={isExactCode(item, search)} color={categoryColor(item.category)} onAdd={addToCart} onQty={changeDishQty} />
+              ))}
             </div>
             {filtered.length === 0 && <div className="empty-state"><p>No items found</p></div>}
             </>)}
