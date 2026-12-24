@@ -71,7 +71,7 @@ export default function Sidebar({ role, drawer = false, open: openProp, onOpenCh
   const prefetchKey = links.map(l => l.path).join('|');
   useEffect(() => {
     const paths = [...prefetchKey.split('|'), ...(role === 'admin' || role === 'manager' ? ['/waiter/tables', '/kitchen/orders'] : [])];
-    const t = setTimeout(() => paths.forEach(p => router.prefetch(p)), 300);
+    const t = setTimeout(() => paths.filter(p => !p.startsWith('/offline-')).forEach(p => router.prefetch(p)), 300);
     return () => clearTimeout(t);
   }, [prefetchKey, role, router]);
 

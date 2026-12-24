@@ -6,6 +6,11 @@ import '@/styles/index.css';
 // Every page depends on the signed-in session
 export const dynamic = 'force-dynamic';
 
+// Fonts are added by a small script so the page never waits for Google: on weak internet the
+// screen would stay blank until that request gave up. System fonts show until they arrive.
+const FONTS = 'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap';
+const LOAD_FONTS = `(function(){var l=document.createElement('link');l.rel='stylesheet';l.href=${JSON.stringify(FONTS)};document.head.appendChild(l)})()`;
+
 export const metadata: Metadata = {
   title: 'Indian Tawa Fry POS · by Noor Technolab',
   description: 'Indian Tawa Fry restaurant POS, powered by Noor Technolab',
@@ -38,8 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
+        <script dangerouslySetInnerHTML={{ __html: LOAD_FONTS }} />
       </head>
       <body>
         <Providers initialUser={session?.user ?? null} initialRestaurant={session?.restaurant ?? null}>

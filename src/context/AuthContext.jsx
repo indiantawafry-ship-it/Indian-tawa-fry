@@ -48,6 +48,8 @@ export function AuthProvider({ children, initialUser = null, initialRestaurant =
 
   // Log out, tell the user why, and send them to the login page.
   const expireSession = useCallback(async () => {
+    // Offline screens keep working without a login (a saved copy may carry an old one)
+    if (window.location.pathname.startsWith('/offline-')) return;
     toast.error(SESSION_EXPIRED_MESSAGE, { id: 'session-expired' });
     await logout();
     if (!window.location.pathname.startsWith('/login')) window.location.assign('/login');

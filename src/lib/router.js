@@ -15,6 +15,9 @@ export function useNavigate() {
       if (to < 0) router.back(); else router.forward();
       return;
     }
+    // Offline screens: a full page load, so the copy saved on this device opens when the internet
+    // is weak or gone (an in-app switch would wait for the server)
+    if (/^\/offline-/.test(String(to))) { window.location.assign(to); return; }
     navState = { path: String(to).split('?')[0], state: options.state ?? null };
     if (options.replace) router.replace(to);
     else router.push(to);

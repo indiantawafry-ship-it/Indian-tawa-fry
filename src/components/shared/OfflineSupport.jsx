@@ -46,13 +46,15 @@ export default function OfflineSupport({ offlinePath = '/offline-billing', label
       if (!navigator.onLine) return;
       refreshOfflineData();
       syncPendingBills().catch(() => {});
-      (reg?.active || navigator.serviceWorker.controller)?.postMessage('precache');
+      const sw = reg?.active || navigator.serviceWorker.controller;
+      sw?.postMessage('precache');
+      sw?.postMessage({ offlineHome: offlinePath }); // a phone opens Offline Orders, the PC Offline Billing
     };
     navigator.serviceWorker.register('/sw.js').then((r) => { reg = r; refresh(); }).catch(() => {});
     const t = setInterval(refresh, REFRESH_MS);
     window.addEventListener('online', refresh);
     return () => { clearInterval(t); window.removeEventListener('online', refresh); };
-  }, []);
+  }, [offlinePath]);
 
   if (online || pathname === offlinePath) return null;
   return (

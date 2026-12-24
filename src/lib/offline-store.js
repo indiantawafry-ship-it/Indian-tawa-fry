@@ -21,7 +21,13 @@ function openDb() {
         if (!db.objectStoreNames.contains('bills')) db.createObjectStore('bills', { keyPath: 'clientId' });
         if (!db.objectStoreNames.contains('orders')) db.createObjectStore('orders', { keyPath: 'id' });
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        // Another tab needs a newer version, or the phone closed the storage: open it again next time
+        db.onversionchange = () => { db.close(); dbPromise = null; };
+        db.onclose = () => { dbPromise = null; };
+        resolve(db);
+      };
       req.onerror = () => { dbPromise = null; reject(req.error); };
     });
   }
