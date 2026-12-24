@@ -132,6 +132,15 @@ export default function OfflineBilling() {
     setLinked({ _id: o._id, orderNumber: o.orderNumber, place: placeOf(o), items: lines.map(l => ({ ...l })) });
     toast.success(`${placeOf(o)} order #${o.orderNumber} added. Add any dishes served offline, then Save & Print.`, { duration: 5000 });
   };
+  // Unlink: the order's dishes, table and discount leave the bill with it, so they can never end up on
+  // the next table's bill. (A saved bill being edited keeps its dishes and becomes a separate bill.)
+  const unlink = () => { if (editing) setLinked(null); else resetBill(); };
+  // Choosing a table on an empty bill: its running order fills in; no order, the bill stays empty
+  const choosePlace = (value) => {
+    const order = value && !cart.length && !editing
+      ? running.find(o => o.orderType !== 'takeaway' && String(o.tableNumber) === value) : null;
+    if (order) pickRunning(order); else setPlace(value);
+  };
   // Online dishes taken off the bill (the upload will then ask the manager to check)
   const fewerThanOnline = linked ? linked.items.filter(l => (cart.find(c => c.menuItemId === l.menuItemId && c.price === l.price)?.quantity || 0) < l.quantity) : [];
   const pending = bills.filter(b => b.status === 'pending' || b.status === 'failed');
@@ -339,11 +348,11 @@ export default function OfflineBilling() {
                     <span className="ob-linked-warn">Fewer than the online order: {fewerThanOnline.map(l => l.name).join(', ')}. The upload will ask you to check.</span>
                   )}
                 </div>
-                <button type="button" onClick={() => setLinked(null)} title="Make it a normal offline bill"><XIcon size={14} /> Unlink</button>
+                <button type="button" onClick={unlink} title={editing ? 'Make it a normal offline bill' : 'Remove this order from the bill'}><XIcon size={14} /> Unlink</button>
               </div>
             )}
             <label className="form-label">Table / Parcel</label>
-            <select className="form-select" value={place} disabled={Boolean(linked)} onChange={e => setPlace(e.target.value)}>
+            <select className="form-select" value={place} disabled={Boolean(linked)} onChange={e => choosePlace(e.target.value)}>
               <option value="">Parcel / Counter</option>
               {tablesBySection.map(s => (
                 <optgroup key={s.value} label={s.label}>
