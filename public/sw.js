@@ -1,5 +1,5 @@
 /* Indian Tawa Fry POS: lets the offline screens open with no internet.
- *  - keeps a copy of Offline Billing (manager PC) and Offline Orders (captain phone) and the
+ *  - keeps a copy of Offline Billing (manager PC), Offline Orders (captain phone), Offline Kitchen (tablet) and the
  *    files they need (saved while online)
  *  - with no internet, captain screens open Offline Orders, every other POS page Offline Billing
  *  - weak internet (Wi-Fi on, nothing answers) counts as no internet after a short wait
@@ -7,7 +7,8 @@
 const CACHE = 'itf-offline-v4';
 const OFFLINE_PAGE = '/offline-billing';
 const ORDERS_PAGE = '/offline-orders';
-const PAGES = [OFFLINE_PAGE, ORDERS_PAGE];
+const KITCHEN_PAGE = '/offline-kitchen';
+const PAGES = [OFFLINE_PAGE, ORDERS_PAGE, KITCHEN_PAGE];
 // How long to wait for the server before opening the saved page
 const WAIT_OFFLINE_PAGE = 2500;
 const WAIT_OTHER_PAGE = 10000;
@@ -16,10 +17,13 @@ const HOME_KEY = '/__offline-home';
 // Captain screens fall back to Offline Orders, everything else to Offline Billing
 async function fallbackFor(path, cache) {
   if (path.startsWith('/waiter') || path === ORDERS_PAGE) return ORDERS_PAGE;
-  if (path === '/' || path === '/login') {
+  if (path === KITCHEN_PAGE) return KITCHEN_PAGE;
+  const kitchen = path.startsWith('/kitchen');
+  if (kitchen || path === '/' || path === '/login') {
     const home = await cache.match(HOME_KEY);
     const page = home && await home.text();
     if (PAGES.includes(page)) return page;
+    if (kitchen) return KITCHEN_PAGE;
   }
   return OFFLINE_PAGE;
 }
@@ -39,7 +43,7 @@ async function savePage(cache, page, res) {
 }
 const ICONS = ['/favicon.ico', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
-// Save both offline pages and every script / style they load
+// Save the offline pages and every script / style they load
 async function precache() {
   const cache = await caches.open(CACHE);
   let saved = 0;

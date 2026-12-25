@@ -39,7 +39,7 @@ export async function proxy(request: NextRequest) {
     // Logged in, but no internet to check it: Offline Billing instead of the login page
     const hasLogin = request.cookies.getAll().some(c => c.name.startsWith('sb-') && c.name.includes('auth-token'));
     const to = request.nextUrl.clone();
-    to.pathname = unreachable && hasLogin ? (path.startsWith('/waiter') ? '/offline-orders' : '/offline-billing') : '/login';
+    to.pathname = unreachable && hasLogin ? (path.startsWith('/waiter') ? '/offline-orders' : path.startsWith('/kitchen') ? '/offline-kitchen' : '/offline-billing') : '/login';
     to.search = '';
     return NextResponse.redirect(to);
   }

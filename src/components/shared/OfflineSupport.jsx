@@ -5,9 +5,10 @@ import { usePathname } from 'next/navigation';
 import { CloudOffIcon } from 'lucide-react';
 import { refreshOfflineData, saveLiveOrders, syncPendingBills } from '@/lib/offline-store';
 import { useServerOnline } from '@/lib/use-online';
+import { useOfflinePages } from '@/lib/use-offline-pages';
 import { useSocket } from '../../context/SocketContext';
 
-const REFRESH_MS = 30 * 60 * 1000;   // menu, prices, offline pages
+const REFRESH_MS = 30 * 60 * 1000;   // menu, prices
 const ORDERS_MS = 60 * 1000;          // safety net for the running-orders copy
 const ORDER_EVENTS = ['new-order', 'order-updated', 'order-status-updated', 'items-ready', 'items-served',
   'items-cancelled', 'table-shifted', 'bill-created', 'table-updated'];
@@ -21,6 +22,7 @@ export default function OfflineSupport({ offlinePath = '/offline-billing', label
   const online = useServerOnline(30000);
   const socket = useSocket();
   const pending = useRef(null);
+  useOfflinePages(offlinePath);
 
   // Copy of the running orders: on every order change (a moment later, to group bursts)
   useEffect(() => {
@@ -39,22 +41,17 @@ export default function OfflineSupport({ offlinePath = '/offline-billing', label
   }, [socket]);
 
   useEffect(() => {
-    // Only the real (built) app; the development server changes its files all the time
-    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return undefined;
-    let reg = null;
+    if (process.env.NODE_ENV !== 'production') return undefined;
     const refresh = () => {
       if (!navigator.onLine) return;
       refreshOfflineData();
       syncPendingBills().catch(() => {});
-      const sw = reg?.active || navigator.serviceWorker.controller;
-      sw?.postMessage('precache');
-      sw?.postMessage({ offlineHome: offlinePath }); // a phone opens Offline Orders, the PC Offline Billing
     };
-    navigator.serviceWorker.register('/sw.js').then((r) => { reg = r; refresh(); }).catch(() => {});
+    refresh();
     const t = setInterval(refresh, REFRESH_MS);
     window.addEventListener('online', refresh);
     return () => { clearInterval(t); window.removeEventListener('online', refresh); };
-  }, [offlinePath]);
+  }, []);
 
   if (online || pathname === offlinePath) return null;
   return (

@@ -85,6 +85,13 @@ export async function saveLiveOrders() {
 }
 export const getLiveOrders = async () => (await kvGet('liveOrders')) || { at: null, orders: [] };
 
+// Kitchen tablet: the last orders it had online ({ at, orders }, no guest phone numbers) and the
+// Start / Ready taps not sent yet (see lib/kitchen-taps.js)
+export const saveKitchenOrders = (at, orders) => kvSet('kitchenOrders', { at, orders: orders.map(o => ({ ...o, customerPhone: '' })) });
+export const getKitchenOrders = async () => (await kvGet('kitchenOrders')) || { at: null, orders: [] };
+export const saveKitchenTaps = (taps) => kvSet('kitchenTaps', taps);
+export const getKitchenTaps = async () => (await kvGet('kitchenTaps')) || {};
+
 // Where a live order's dish stands (as of the copy)
 export const liveDishState = (o, i) => (i.served ? 'served' : i.ready ? 'ready'
   : (i.started ?? !['pending', 'accepted'].includes(o.status)) ? 'cooking' : 'waiting');
