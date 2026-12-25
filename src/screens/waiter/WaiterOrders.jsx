@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { useSocket } from '../../context/SocketContext';
+import { useAuth } from '../../context/AuthContext';
+import { isMyOrder } from '@/lib/my-order';
 import { BellRingIcon, CheckIcon, ClipboardListIcon, XIcon } from 'lucide-react';
 import { tableLabel } from '@/lib/tables';
 
@@ -27,6 +29,7 @@ export default function WaiterOrders() {
   const [selected, setSelected] = useState(null);
   const [loading, setLoading]   = useState(true);
   const socket = useSocket();
+  const { user } = useAuth();
 
   const load = async () => {
     try {
@@ -80,9 +83,10 @@ export default function WaiterOrders() {
     }
   };
 
-  // Ready to Serve: dishes the kitchen finished that haven't gone to the table yet
+  // Ready to Serve: dishes of this captain's own orders that the kitchen finished and that
+  // haven't gone to the table yet (the My Orders list itself shows every open order)
   const readyOf = (o) => o.items.filter(i => i.ready && !i.served);
-  const readyOrders = orders.filter(o => readyOf(o).length > 0);
+  const readyOrders = orders.filter(o => isMyOrder(o, user) && readyOf(o).length > 0);
   const readyDishCount = readyOrders.reduce((n, o) => n + readyOf(o).reduce((m, i) => m + i.quantity, 0), 0);
   const [serving, setServing] = useState({});
   // Two sections: the order list, and the food-ready notifications

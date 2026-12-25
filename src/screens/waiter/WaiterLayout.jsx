@@ -8,6 +8,7 @@ import Sidebar from '../../components/shared/Sidebar';
 import { SocketProvider, useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from '@/lib/router';
+import { isMyOrder } from '@/lib/my-order';
 import DishReadyAlert from '../../components/shared/DishReadyAlert';
 import OfflineSupport from '../../components/shared/OfflineSupport';
 
@@ -87,7 +88,8 @@ function CaptainShell({ children }) {
   const { orders } = useCaptainOrders();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const readyCount = orders.reduce((n, o) => n + readyDishes(o).length, 0);
+  // The bell counts this captain's own orders
+  const readyCount = orders.filter(o => isMyOrder(o, user)).reduce((n, o) => n + readyDishes(o).length, 0);
 
   // Admin / manager opening Captain View: keep their usual sidebar, always open
   if (['admin', 'manager'].includes(user?.role)) {
