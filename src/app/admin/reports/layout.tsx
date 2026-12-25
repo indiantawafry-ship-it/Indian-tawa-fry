@@ -2,8 +2,8 @@ import { requirePageRole } from '@/server/pageAuth';
 
 export const dynamic = 'force-dynamic';
 
-// Reports: admin only (like Staff and Settings).
+// Reports: the admin sees everything, the manager only today (see page.jsx).
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  await requirePageRole(['admin']);
+  await requirePageRole(['admin', 'manager']);
   return children;
 }

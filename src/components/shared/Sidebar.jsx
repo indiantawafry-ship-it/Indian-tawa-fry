@@ -50,8 +50,8 @@ export default function Sidebar({ role, drawer = false, open: openProp, onOpenCh
     { icon: <SettingsIcon {...ico} />, label: 'Settings', path: '/admin/settings' },
   ];
 
-  // The manager has everything the admin has except Staff, Settings and Reports
-  const managerLinks = adminLinks.filter(l => !['/admin/staff', '/admin/settings', '/admin/reports'].includes(l.path));
+  // The manager has everything the admin has except Staff and Settings; Reports shows today only
+  const managerLinks = adminLinks.filter(l => !['/admin/staff', '/admin/settings'].includes(l.path));
 
   const waiterLinks = [
     { icon: <LayoutGridIcon {...ico} />, label: 'Tables', path: '/waiter/tables' },
