@@ -52,8 +52,10 @@ export default function TodayReport() {
     };
   }, [socket]);
 
-  // Only the list below follows the dropdown; the figures are always the whole day
+  // The dropdown decides both the figures at the top and the list below
   const bills = (report?.list || []).filter(b => section === 'all' || b.section === section);
+  const sum = (list) => ({ bills: list.length, amount: Math.round(list.reduce((s, b) => s + b.amount, 0) * 100) / 100 });
+  const total = sum(bills);
 
   return (
     <div>
@@ -69,13 +71,14 @@ export default function TodayReport() {
         {report && (
           <>
             <div className="stat-grid">
-              <Stat icon={<ClipboardListIcon size={22} />} color="orange" value={report.total.bills} label="Total Bills" />
-              <Stat icon={<IndianRupeeIcon size={22} />} color="orange" value={money(report.total.amount)} label="Total Amount" />
+              <Stat icon={<ClipboardListIcon size={22} />} color="orange" value={total.bills} label="Total Bills" />
+              <Stat icon={<IndianRupeeIcon size={22} />} color="orange" value={money(total.amount)} label="Total Amount" />
             </div>
             <div className="stat-grid">
-              {PAID_BY.map(({ mode, label, color, Icon }) => (
-                <Stat key={mode} icon={<Icon size={22} />} color={color} value={money(report[mode].amount)} label={`${label} · ${billCount(report[mode].bills)}`} />
-              ))}
+              {PAID_BY.map(({ mode, label, color, Icon }) => {
+                const paid = sum(bills.filter(b => b.paymentMode === mode));
+                return <Stat key={mode} icon={<Icon size={22} />} color={color} value={money(paid.amount)} label={`${label} · ${billCount(paid.bills)}`} />;
+              })}
             </div>
 
             <div className="flex-between" style={{ margin: '8px 0 14px', gap: 12 }}>
