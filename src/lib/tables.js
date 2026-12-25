@@ -34,6 +34,10 @@ export function tableLabel(n) {
   return BLOCKS[block] ? `${BLOCKS[block].prefix}${num % 100}` : `T${block}.${num % 100}`;
 }
 
+// The name the captain typed for a table's guest. Orders without one are saved as
+// "Table LT1 Guest": that is not a name, so '' is returned.
+export const typedGuestName = (name) => (/^Table \S+ Guest$/.test(name || '') ? '' : String(name || '').trim());
+
 // "LT1" or "1.1" -> 101, "UP3" -> 203, "11.2" -> 1102, "7" -> 7. Anything else (or a plain number of 100+,
 // which would clash with a "block.table" number) -> null.
 export function parseTableNumber(input) {

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ClipboardListIcon } from 'lucide-react';
-import { tableLabel } from '@/lib/tables';
+import { tableLabel, typedGuestName } from '@/lib/tables';
 import Loader from '../../components/shared/Loader';
 
 // Open orders waiting for a bill. Tables that tapped "Call for Bill" are listed first.
@@ -40,7 +40,7 @@ export default function BillableOrderList({ orders, selectedId, onSelect, loadin
               <strong>
                 {isTakeaway
                   ? `Parcel ${o.takeawayToken ? `(${o.takeawayToken})` : `#${o.orderNumber}`}${o.customerName ? ` • ${o.customerName}` : ''}`
-                  : `Order #${o.orderNumber} — Table ${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + ')}`}
+                  : `Order #${o.orderNumber} — Table ${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + ')}${typedGuestName(o.customerName) ? ` • ${typedGuestName(o.customerName)}` : ''}`}
               </strong>
               <span className="badge badge-orange">₹{o.totalAmount}</span>
             </div>

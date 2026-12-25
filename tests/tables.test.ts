@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTableNumber, sectionOfTable, tableLabel } from '@/lib/tables';
+import { parseTableNumber, sectionOfTable, tableLabel, typedGuestName } from '@/lib/tables';
 
 describe('table names', () => {
   it('LT = Lower, UP = Upper, DT = Dastarkhan; others keep the old style', () => {
@@ -9,6 +9,9 @@ describe('table names', () => {
   it('reads a typed name back to the same number', () => {
     [101, 208, 310].forEach(n => expect(parseTableNumber(tableLabel(n))).toBe(n));
     expect([' lt8 ', 'Up 9', '1.8', '7', 'LT0', 'XT1', '150'].map(s => parseTableNumber(s))).toEqual([108, 209, 108, 7, null, null, null]);
+  });
+  it('shows only a name that was typed', () => {
+    expect(['Rahul ', 'Table LT1 Guest', 'Table 1.2 Guest', '', null].map(n => typedGuestName(n))).toEqual(['Rahul', '', '', '', '']);
   });
   it('knows the section of a named table', () => {
     expect([101, 201, 301, 401, 7].map(n => sectionOfTable(n))).toEqual(['lower', 'upper', 'dastarkhan', null, null]);

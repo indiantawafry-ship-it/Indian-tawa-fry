@@ -19,6 +19,7 @@ export default function WaiterTables() {
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [pendingTable, setPendingTable] = useState(null);
   const [customerCount, setCustomerCount] = useState(2);
+  const [customerName, setCustomerName] = useState('');
   const [loading, setLoading] = useState(true);
   const [section, setSection] = useTableSection();
   const [showMerge, setShowMerge] = useState(false);
@@ -69,12 +70,13 @@ export default function WaiterTables() {
     } else if (table.status === 'available' || table.status === 'reserved') {
       setPendingTable(table);
       setCustomerCount(2);
+      setCustomerName('');
       setShowCustomerModal(true);
     }
   };
 
   const startOrder = () => {
-    setSelectedTable({ ...pendingTable, customerCount });
+    setSelectedTable({ ...pendingTable, customerCount, customerName: customerName.trim() });
     setShowCustomerModal(false);
     setShowOrderModal(true);
   };
@@ -212,6 +214,11 @@ export default function WaiterTables() {
               <button className="btn btn-ghost btn-sm" onClick={() => setShowCustomerModal(false)}><XIcon size={16} /></button>
             </div>
             <div className="modal-body">
+              <div className="form-group">
+                <label className="form-label" htmlFor="wt-customer-name">Customer name</label>
+                <input id="wt-customer-name" className="form-input" type="text" placeholder="e.g. Rahul" maxLength={60}
+                  autoComplete="off" autoCapitalize="words" value={customerName} onChange={e => setCustomerName(e.target.value)} />
+              </div>
               <p className="text-sm text-muted" style={{ marginBottom: 20 }}>How many guests are seated?</p>
               <div className="wt-guest-picker">
                 <button

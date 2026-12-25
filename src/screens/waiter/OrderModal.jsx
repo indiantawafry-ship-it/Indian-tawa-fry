@@ -194,6 +194,7 @@ export default function OrderModal({ table, onClose, onSuccess }) {
           items: cart,
           requestKey: sendKey.current,
           customerCount: table.customerCount || 1,
+          ...(table.customerName ? { customerName: table.customerName } : {}),
         });
         toast.success('Order placed & sent to kitchen!');
       }
