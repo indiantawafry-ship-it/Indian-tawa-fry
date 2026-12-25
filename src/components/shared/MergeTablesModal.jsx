@@ -72,7 +72,7 @@ export default function MergeTablesModal({ tables, onClose, onDone }) {
               {bySection(mainChoices).map(g => (
                 <optgroup key={g.value} label={`${g.label} tables`}>
                   {g.tables.map(t => (
-                    <option key={t._id} value={t.tableNumber}>T{tableLabel(t.tableNumber)} · {statusText(t)}</option>
+                    <option key={t._id} value={t.tableNumber}>{tableLabel(t.tableNumber)} · {statusText(t)}</option>
                   ))}
                 </optgroup>
               ))}
@@ -81,7 +81,7 @@ export default function MergeTablesModal({ tables, onClose, onDone }) {
 
           {mainNo && (
             <div className="form-group">
-              <div className="form-label">2. Tables to join to T{tableLabel(mainNo)}</div>
+              <div className="form-label">2. Tables to join to {tableLabel(mainNo)}</div>
               {joinChoices.length === 0 ? (
                 <p className="text-sm text-muted">No other tables to join.</p>
               ) : bySection(joinChoices).map(g => (
@@ -102,7 +102,7 @@ export default function MergeTablesModal({ tables, onClose, onDone }) {
                           border: `2px solid ${on ? '#FF6B35' : '#E2E8F0'}`, background: on ? '#fff3ee' : 'white',
                           opacity: already ? 0.6 : 1, font: 'inherit',
                         }}>
-                        <div style={{ fontWeight: 800, fontSize: 14 }}>T{tableLabel(t.tableNumber)}</div>
+                        <div style={{ fontWeight: 800, fontSize: 14 }}>{tableLabel(t.tableNumber)}</div>
                         <div style={{ fontSize: 10.5, color: t.status === 'occupied' ? '#c05621' : '#718096', fontWeight: 600 }}>
                           {already ? 'joined' : statusText(t)}
                         </div>
@@ -114,7 +114,7 @@ export default function MergeTablesModal({ tables, onClose, onDone }) {
               ))}
               {picked.length > 0 && (
                 <div className="wt-hint" style={{ marginTop: 12 }}>
-                  T{tableLabel(mainNo)} + {picked.map(n => `T${tableLabel(n)}`).join(' + ')} become one table with <strong>one bill</strong>.
+                  {tableLabel(mainNo)} + {picked.map(n => `${tableLabel(n)}`).join(' + ')} become one table with <strong>one bill</strong>.
                   {ordersToCombine > 1 && ' Their running orders are combined into one order (nothing is sent to the kitchen again).'}
                   {' '}All of them are freed together when the bill is made.
                 </div>
@@ -127,7 +127,7 @@ export default function MergeTablesModal({ tables, onClose, onDone }) {
               <div className="form-label">Merged now</div>
               {joined.map(t => (
                 <div key={t._id} className="flex-between" style={{ padding: '6px 0', borderBottom: '1px solid #EDF2F7', fontSize: 13 }}>
-                  <span><strong>T{tableLabel(t.tableNumber)}</strong> <span className="text-muted">({sectionLabel(t.section)})</span> joined with T{tableLabel(t.mergedInto)}</span>
+                  <span><strong>{tableLabel(t.tableNumber)}</strong> <span className="text-muted">({sectionLabel(t.section)})</span> joined with {tableLabel(t.mergedInto)}</span>
                   <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => separate(t.tableNumber)}>Separate</button>
                 </div>
               ))}

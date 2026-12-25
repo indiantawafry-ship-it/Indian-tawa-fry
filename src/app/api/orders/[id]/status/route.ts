@@ -7,12 +7,12 @@ import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
 
 // Update order status (kitchen / waiter / manager / admin): preparing, ready, served...
 // Billing is the only way to complete an order, and cancelling goes through
-// POST /api/orders/:id/cancel (admin / manager only, records the reason).
+// POST /api/orders/:id/cancel (records the reason and who did it).
 export const PUT = route(async (req, { id }) => {
   const ctx = await requireStaff();
   const { status } = await readBody(req);
   if (status === 'cancelled') {
-    throw new ApiError(403, 'Only the admin or manager can cancel an order (use Cancel order).');
+    throw new ApiError(403, 'Use Cancel order: it records the reason.');
   }
   if (!MANUAL_STATUSES.includes(status)) {
     throw new ApiError(400, status === 'completed' ? 'Generate the bill to complete an order' : 'Invalid status');

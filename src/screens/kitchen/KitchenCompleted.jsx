@@ -41,7 +41,7 @@ export default function KitchenCompleted() {
                         Parcel {o.takeawayToken ? `(${o.takeawayToken})` : ''}
                       </span>
                     ) : (
-                      `T${tableLabel(o.tableNumber)}`
+                      `${tableLabel(o.tableNumber)}`
                     )}
                   </span>
                 </div>

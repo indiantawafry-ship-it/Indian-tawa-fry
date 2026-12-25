@@ -8,7 +8,7 @@ import { ArmchairIcon, CircleCheckIcon, CircleDotIcon, XIcon } from 'lucide-reac
 import TableSectionSelect, { useTableSection } from '../../components/shared/TableSectionSelect';
 import MergeTablesModal from '../../components/shared/MergeTablesModal';
 import ShiftTableModal from '../../components/shared/ShiftTableModal';
-import { TABLE_SECTIONS, sectionLabel, tableLabel } from '../../lib/tables';
+import { TABLE_SECTIONS, parseTableNumber, sectionLabel, sectionOfTable, tableLabel } from '../../lib/tables';
 import Loader from '../../components/shared/Loader';
 
 export default function Tables() {
@@ -93,7 +93,7 @@ export default function Tables() {
       if (Number(editCapacity) !== editTable.capacity) changes.capacity = Number(editCapacity);
       if (editSection !== (editTable.section || 'dastarkhan')) changes.section = editSection;
       await axios.put(`/api/tables/${editTable._id}`, changes);
-      toast.success(`Table T${tableLabel(editTable.tableNumber)} updated`);
+      toast.success(`Table ${tableLabel(editTable.tableNumber)} updated`);
       setShowEditModal(false);
       setEditTable(null);
       load();
@@ -146,18 +146,18 @@ export default function Tables() {
             {shown.map(t => (
               <div key={t._id} className={`table-card ${t.status}`}>
                 <div style={{ fontSize: 11, color: '#718096', marginBottom: 4 }}>TABLE</div>
-                <div className="table-number">T{tableLabel(t.tableNumber)}</div>
+                <div className="table-number">{tableLabel(t.tableNumber)}</div>
                 <div style={{ fontSize: 12, marginTop: 6 }}>
                   <span className={`table-status-dot dot-${t.status === 'available' ? 'green' : t.status === 'occupied' ? 'red' : 'yellow'}`}></span>
                   {t.status === 'reserved' ? 'allocated' : t.status}
                 </div>
                 <div style={{ fontSize: 11, color: '#718096', marginTop: 4 }}>Capacity: {t.capacity}</div>
                 {t.mergedInto && (
-                  <div className="badge badge-yellow" style={{ marginTop: 6, fontWeight: 700 }}>Joined with T{tableLabel(t.mergedInto)}</div>
+                  <div className="badge badge-yellow" style={{ marginTop: 6, fontWeight: 700 }}>Joined with {tableLabel(t.mergedInto)}</div>
                 )}
                 {!t.mergedInto && tables.some(x => x.mergedInto === t.tableNumber) && (
                   <div className="badge badge-yellow" style={{ marginTop: 6, fontWeight: 700 }}>
-                    + {tables.filter(x => x.mergedInto === t.tableNumber).map(x => `T${tableLabel(x.tableNumber)}`).join(', ')}
+                    + {tables.filter(x => x.mergedInto === t.tableNumber).map(x => `${tableLabel(x.tableNumber)}`).join(', ')}
                   </div>
                 )}
                 {t.billRequested && (
@@ -199,7 +199,7 @@ export default function Tables() {
               <tbody>
                 {shown.map(t => (
                   <tr key={t._id}>
-                    <td><strong>T{tableLabel(t.tableNumber)}</strong></td>
+                    <td><strong>{tableLabel(t.tableNumber)}</strong></td>
                     <td>{t.capacity} seats</td>
                     <td>
                       <span className={`badge ${t.status === 'available' ? 'badge-green' : t.status === 'occupied' ? 'badge-orange' : 'badge-yellow'}`}>
@@ -266,9 +266,9 @@ export default function Tables() {
               <div className="modal-body">
                 <div className="form-group">
                   <label className="form-label">Table Number</label>
-                  <input className="form-input" type="text" inputMode="decimal" placeholder="e.g. 3.4" required
-                    value={form.tableNumber} onChange={e => setForm(p => ({ ...p, tableNumber: e.target.value }))} />
-                  <div className="text-sm text-muted" style={{ marginTop: 4 }}>Block.table, like 1.1 or 11.2</div>
+                  <input className="form-input" type="text" placeholder="e.g. DT8" required
+                    value={form.tableNumber} onChange={e => setForm(p => ({ ...p, tableNumber: e.target.value, section: sectionOfTable(parseTableNumber(e.target.value)) || p.section }))} />
+                  <div className="text-sm text-muted" style={{ marginTop: 4 }}>LT8 = Lower, UP9 = Upper, DT8 = Dastarkhan</div>
                 </div>
                 <div className="form-group">
                   <label className="form-label">Section</label>
@@ -302,7 +302,7 @@ export default function Tables() {
         <div className="modal-overlay" onClick={() => setShowEditModal(false)}>
           <div className="modal" style={{ maxWidth: 400 }} onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Edit Table T{tableLabel(editTable.tableNumber)}</h3>
+              <h3>Edit Table {tableLabel(editTable.tableNumber)}</h3>
               <button className="btn btn-ghost btn-sm" onClick={() => setShowEditModal(false)}><XIcon size={16} /></button>
             </div>
             <form onSubmit={handleEditSave}>
@@ -314,7 +314,7 @@ export default function Tables() {
                   borderRadius: 8, padding: '10px 14px', marginBottom: 18,
                   fontSize: 13, color: '#2c5282'
                 }}>
-                  <strong>Table T{tableLabel(editTable.tableNumber)}</strong> &nbsp;•&nbsp;
+                  <strong>Table {tableLabel(editTable.tableNumber)}</strong> &nbsp;•&nbsp;
                   {sectionLabel(editTable.section)} &nbsp;•&nbsp;
                   Current capacity: <strong>{editTable.capacity} seats</strong> &nbsp;•&nbsp;
                   Status: <strong style={{ textTransform: 'capitalize' }}>{editTable.status === 'reserved' ? 'allocated' : editTable.status}</strong>

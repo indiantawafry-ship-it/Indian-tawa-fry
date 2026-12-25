@@ -42,7 +42,7 @@ export default function PaymentModal({ orderId, orderNumber, orderType, takeaway
           <div style={{ background: '#F7FAFC', border: '1px solid #E2E8F0', borderRadius: 8, padding: '10px 14px', marginBottom: 18, fontSize: 13 }}>
             <div className="flex-between">
               <span className="text-muted">Order</span>
-              <strong>#{orderNumber} — {orderType === 'takeaway' ? `Parcel ${takeawayToken || ''}` : `Table T${tableLabel(tableNumber)}`}</strong>
+              <strong>#{orderNumber} — {orderType === 'takeaway' ? `Parcel ${takeawayToken || ''}` : `Table ${tableLabel(tableNumber)}`}</strong>
             </div>
             <div className="flex-between" style={{ marginTop: 4 }}>
               <span className="text-muted">Bill No</span>

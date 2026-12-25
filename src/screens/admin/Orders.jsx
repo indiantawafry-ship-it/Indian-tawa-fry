@@ -175,7 +175,7 @@ export default function Orders() {
                         </span>
                       ) : (
                         <span className="badge" style={{ background: '#EBF8FF', color: '#2B6CB0', border: '1px solid #BEE3F8', fontWeight: 600 }}>
-                          Table T{[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + T')}
+                          Table {[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + ')}
                         </span>
                       )}
                     </td>
@@ -235,7 +235,7 @@ export default function Orders() {
               <div className="text-sm" style={{ marginBottom: 14 }}>
                 <div className="flex-between" style={{ marginBottom: 6 }}>
                   <span className="text-muted">{selected.orderType === 'takeaway' ? 'Order Type' : 'Table'}</span>
-                  <strong>{selected.orderType === 'takeaway' ? `Takeaway / Parcel (${selected.takeawayToken || `#${selected.orderNumber}`})` : `T${tableLabel(selected.tableNumber)}`}</strong>
+                  <strong>{selected.orderType === 'takeaway' ? `Takeaway / Parcel (${selected.takeawayToken || `#${selected.orderNumber}`})` : `${tableLabel(selected.tableNumber)}`}</strong>
                 </div>
                 {selected.customerName && (
                   <div className="flex-between" style={{ marginBottom: 6 }}>
@@ -264,7 +264,7 @@ export default function Orders() {
                 {selected.items.map((item, i) => (
                   <div key={i} className="cart-item">
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>{item.name}{item.tableNumber && item.tableNumber !== selected.tableNumber && (<span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: '#fff', background: '#C05621', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>for T{tableLabel(item.tableNumber)}</span>)}{item.ready && !item.served && (<span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 800, color: '#fff', background: '#38A169', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>✅ Ready</span>)}</div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{item.name}{item.tableNumber && item.tableNumber !== selected.tableNumber && (<span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: '#fff', background: '#C05621', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>for {tableLabel(item.tableNumber)}</span>)}{item.ready && !item.served && (<span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 800, color: '#fff', background: '#38A169', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>✅ Ready</span>)}</div>
                       {item.notes && <div className="text-sm" style={{ color: '#FF6B35', fontStyle: 'italic' }}>{item.notes}</div>}
                     </div>
                     <div className="text-sm">×{item.quantity}</div>

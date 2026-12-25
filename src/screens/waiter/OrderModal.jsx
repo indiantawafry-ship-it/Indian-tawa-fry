@@ -61,7 +61,7 @@ const DishCard = memo(function DishCard({ item, quantity, codeHit, color, onAdd,
 
 export default function OrderModal({ table, onClose, onSuccess }) {
   const { restaurant, user } = useAuth();
-  const canCancel = user?.role === 'admin' || user?.role === 'manager'; // only they may cancel dishes
+  const isManager = user?.role === 'admin' || user?.role === 'manager'; // only they may cancel a dish already served
   const gstRate = restaurant?.gstRate ?? 5;
   const [menuItems, setMenuItems] = useState([]);
   const [cart, setCart] = useState([]);
@@ -124,6 +124,10 @@ export default function OrderModal({ table, onClose, onSuccess }) {
   const readyQty = (name) => (existingOrder?.items || []).filter(i => i.name === name && i.ready && !i.served).reduce((n, i) => n + i.quantity, 0);
   const sentQty = (name) => (existingOrder?.items || []).filter(i => i.name === name).reduce((n, i) => n + i.quantity, 0);
 
+  // How many of a dish this login may cancel: a captain only what is not served yet
+  const cancelQty = (name) => (existingOrder?.items || []).filter(i => i.name === name && (isManager || !i.served)).reduce((n, i) => n + i.quantity, 0);
+  const canCancelAll = isManager || !(existingOrder?.items || []).some(i => i.served);
+
   // After a cancel: show the order as it is now, keeping dishes added but not sent yet
   const afterCancel = (updated) => {
     setCancelTarget(null);
@@ -143,7 +147,7 @@ export default function OrderModal({ table, onClose, onSuccess }) {
     if (delta < 0) {
       const line = cart.find(c => c.name === name);
       if (line && line.quantity + delta < sentQty(name)) {
-        toast(canCancel ? 'This dish is already with the kitchen. Use Cancel to remove it.' : 'This dish is already with the kitchen. Ask the admin or manager to cancel it.');
+        toast(cancelQty(name) > 0 ? 'This dish is already with the kitchen. Use Cancel to remove it.' : 'This dish is already served. Ask the admin or manager to cancel it.');
         return;
       }
     }
@@ -221,10 +225,10 @@ export default function OrderModal({ table, onClose, onSuccess }) {
           <div style={{ padding: '16px 20px', borderBottom: '1px solid #E2E8F0', background: 'white' }}>
             <div className="flex-between">
               <h2 style={{ fontFamily: 'Inter', fontSize: '1.1rem', fontWeight: 700 }}>
-                Menu — Table T{[table.tableNumber, ...(table.joined || [])].map(tableLabel).join(' + T')}
+                Menu — Table {[table.tableNumber, ...(table.joined || [])].map(tableLabel).join(' + ')}
                 {table.joined?.length > 0 && (
                   <span className="badge badge-orange" style={{ marginLeft: 8, fontSize: 11 }}>
-                    Ordering for T{tableLabel(table.forTable || table.tableNumber)}
+                    Ordering for {tableLabel(table.forTable || table.tableNumber)}
                   </span>
                 )}
                 {table.customerCount && <span className="text-muted text-sm" style={{ marginLeft: 8 }}>({table.customerCount} guests)</span>}
@@ -349,13 +353,13 @@ export default function OrderModal({ table, onClose, onSuccess }) {
                     <button onClick={() => openNote(item)} style={{ fontSize: 11, color: '#3182ce', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 0', marginTop: 2 }}>
                       {item.notes ? 'Edit note' : '+ Add note'}
                     </button>
-                    {sentQty(item.name) > 0 && (canCancel ? (
-                      <button onClick={() => setCancelTarget({ dish: { name: item.name, maxQuantity: sentQty(item.name) } })}
+                    {sentQty(item.name) > 0 && (cancelQty(item.name) > 0 ? (
+                      <button onClick={() => setCancelTarget({ dish: { name: item.name, maxQuantity: cancelQty(item.name) } })}
                         style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#E53E3E', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 0' }}>
                         Cancel
                       </button>
                     ) : (
-                      <div style={{ fontSize: 10.5, color: '#A0AEC0', marginTop: 2 }}>Sent to kitchen · only admin / manager can cancel</div>
+                      <div style={{ fontSize: 10.5, color: '#A0AEC0', marginTop: 2 }}>Served · only admin / manager can cancel</div>
                     ))}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
@@ -386,7 +390,7 @@ export default function OrderModal({ table, onClose, onSuccess }) {
             <button className="btn btn-primary w-full btn-lg" onClick={handleSubmit} disabled={loading || orderLoading || cart.length === 0}>
               {loading ? 'Sending...' : existingOrder ? 'Update Order' : 'Send to Kitchen'}
             </button>
-            {existingOrder && canCancel && (
+            {existingOrder && canCancelAll && (
               <button className="btn btn-ghost w-full" style={{ marginTop: 8, color: '#E53E3E' }} onClick={() => setCancelTarget({ wholeOrder: true })}>
                 Cancel whole order
               </button>

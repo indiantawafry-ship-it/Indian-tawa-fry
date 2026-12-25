@@ -18,8 +18,8 @@ export default function DishReadyAlert() {
     if (!socket) return;
     const onReady = ({ order, ready, items } = {}) => {
       if (!ready || !order || !items?.length || !isMyOrder(order, user)) return;
-      const place = order.orderType === 'takeaway' ? (order.takeawayToken || `Parcel #${order.orderNumber}`) : `T${tableLabel(order.tableNumber)}`;
-      const dishes = items.map(i => `${i.quantity > 1 ? `${i.quantity} × ` : ''}${i.name}${i.tableNumber && i.tableNumber !== order.tableNumber ? ` (for T${tableLabel(i.tableNumber)})` : ''}`).join(', ');
+      const place = order.orderType === 'takeaway' ? (order.takeawayToken || `Parcel #${order.orderNumber}`) : `${tableLabel(order.tableNumber)}`;
+      const dishes = items.map(i => `${i.quantity > 1 ? `${i.quantity} × ` : ''}${i.name}${i.tableNumber && i.tableNumber !== order.tableNumber ? ` (for ${tableLabel(i.tableNumber)})` : ''}`).join(', ');
       playChime();
       toast.success(`${place}: ${dishes} ready ✅`, {
         id: `ready-${order._id}-${items.map(i => i.name).join('|')}`,

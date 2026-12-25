@@ -71,13 +71,13 @@ function KitchenCard({ order, view, fresh, onStart, onReady, onToggleReady }) {
   const extraTables = [...new Set(order.items.map(i => i.tableNumber).filter(n => n && n !== order.tableNumber))];
   const place = order.orderType === 'takeaway'
     ? `Parcel ${order.takeawayToken || `#${order.orderNumber}`}`
-    : `T${[order.tableNumber, ...extraTables].map(tableLabel).join(' + T')}`;
+    : `${[order.tableNumber, ...extraTables].map(tableLabel).join(' + ')}`;
 
   const dishRow = (item) => {
     const text = (
       <span className="kds-dish-text">
         <span className="kds-dish-name">{item.name}</span>
-        {item.tableNumber && item.tableNumber !== order.tableNumber && <span className="kds-tag kds-tag-table">for T{tableLabel(item.tableNumber)}</span>}
+        {item.tableNumber && item.tableNumber !== order.tableNumber && <span className="kds-tag kds-tag-table">for {tableLabel(item.tableNumber)}</span>}
         {item.notes && <span className="kds-dish-note">{item.notes}</span>}
       </span>
     );
@@ -116,7 +116,7 @@ function KitchenCard({ order, view, fresh, onStart, onReady, onToggleReady }) {
           {order.customerCount > 0 && order.orderType !== 'takeaway' && <span>· {order.customerCount} guests</span>}
           <span className={`kds-pill p-${view}`}>{view === 'new' ? (repeat ? 'Added' : 'New') : view === 'cooking' ? 'Cooking' : 'Ready'}</span>
         </div>
-        {order.shiftedFrom?.length > 0 && <div className="kds-card-note">Moved from T{order.shiftedFrom.map(tableLabel).join(', T')}</div>}
+        {order.shiftedFrom?.length > 0 && <div className="kds-card-note">Moved from {order.shiftedFrom.map(tableLabel).join(', ')}</div>}
         {order.notes && <div className="kds-card-note">{order.notes}</div>}
       </header>
 
@@ -285,7 +285,7 @@ export default function KitchenOrders({ offlinePage = false }) {
       if (order.status === 'awaiting') return;
       setOrders(prev => [order, ...prev.filter(o => o._id !== order._id)]);
       markFresh(order._id);
-      toast.success(`New order · ${order.orderType === 'takeaway' ? 'Parcel' : `T${tableLabel(order.tableNumber)}`} · #${order.orderNumber}`, { duration: 6000 });
+      toast.success(`New order · ${order.orderType === 'takeaway' ? 'Parcel' : `${tableLabel(order.tableNumber)}`} · #${order.orderNumber}`, { duration: 6000 });
     });
 
     socket.on('order-updated', (updated) => {
@@ -300,7 +300,7 @@ export default function KitchenOrders({ offlinePage = false }) {
       const added = updated.items.filter(i => !i.served && i.batchNumber === updated.batchCount && updated.batchCount > 1).length;
       if (added > 0) {
         markFresh(updated._id);
-        toast(`T${tableLabel(updated.tableNumber)} · #${updated.orderNumber}: ${added} new dish${added > 1 ? 'es' : ''}`, {
+        toast(`${tableLabel(updated.tableNumber)} · #${updated.orderNumber}: ${added} new dish${added > 1 ? 'es' : ''}`, {
           duration: 8000, style: { background: '#FFFBEB', border: '2px solid #F6AD55', fontWeight: 700 },
         });
       }
@@ -316,7 +316,7 @@ export default function KitchenOrders({ offlinePage = false }) {
     socket.on('table-shifted', ({ order: updated, from, to }) => {
       if (!updated) return;
       setOrders(prev => prev.map(o => (o._id === updated._id ? updated : o)));
-      toast(`T${tableLabel(from)} moved to T${tableLabel(to)}`, { duration: 8000 });
+      toast(`${tableLabel(from)} moved to ${tableLabel(to)}`, { duration: 8000 });
     });
 
     // The captain served dishes: they leave Ready; a fully served order leaves the screen
@@ -334,7 +334,7 @@ export default function KitchenOrders({ offlinePage = false }) {
     // A waiter / admin cancelled dishes: stop making them
     socket.on('items-cancelled', (c) => {
       playChime();
-      const place = c.tableNumber ? `T${tableLabel(c.tableNumber)}` : (c.takeawayToken || 'Parcel');
+      const place = c.tableNumber ? `${tableLabel(c.tableNumber)}` : (c.takeawayToken || 'Parcel');
       const what = c.wholeOrder ? `Order #${c.orderNumber} cancelled` : c.items.map(i => `${i.quantity} × ${i.name}`).join(', ') + ' cancelled';
       toast(`${place}: ${what}`, {
         id: `cancel-${c.orderId}-${Date.now()}`, duration: 15000,

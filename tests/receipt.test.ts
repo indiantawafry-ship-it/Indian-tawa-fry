@@ -16,7 +16,7 @@ describe('bill layout', () => {
     expect(text).toContain('Main Road, City');
     expect(text).toContain('Phone : 9000000000');
     expect(text).toMatch(/Bill No : 3\s+Date : 28-Oct-2026/);
-    expect(text).toMatch(/Table No : 5\s+Time :/);
+    expect(text).toMatch(/Table No : T5\s+Time :/);
     expect(text).toContain('DESCRIPTION         QTY   RATE    AMOUNT');
     expect(text).toContain('COFFEE                6    180   1080.00');
     expect(text).toContain('TOTAL                13          2620.00');

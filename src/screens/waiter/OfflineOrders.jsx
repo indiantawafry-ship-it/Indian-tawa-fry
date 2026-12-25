@@ -133,14 +133,14 @@ export default function OfflineOrders() {
       list.push({
         closedOnline: closedSince(loc),
         key: `t-${t.tableNumber}`, kind: 'table', tableNumber: t.tableNumber, section: t.section || 'dastarkhan',
-        place: `T${tableLabel(t.tableNumber)}`, live: isJoined ? null : lo || null, joinedTo: isJoined ? lo.tableNumber : null, local: loc || null,
+        place: `${tableLabel(t.tableNumber)}`, live: isJoined ? null : lo || null, joinedTo: isJoined ? lo.tableNumber : null, local: loc || null,
       });
     });
     // Parcels (and any live order whose table this phone doesn't know)
     liveOrders.filter(o => !usedLive.has(o._id) && !(o.orderType !== 'takeaway' && tables.some(t => t.tableNumber === o.tableNumber))).forEach(o => {
       const loc = openLocal.find(x => x.linkedOrderId === o._id);
       if (loc) usedLocal.add(loc.id);
-      const place = o.orderType === 'takeaway' ? `Parcel ${o.takeawayToken || `#${o.orderNumber}`}` : `T${tableLabel(o.tableNumber)}`;
+      const place = o.orderType === 'takeaway' ? `Parcel ${o.takeawayToken || `#${o.orderNumber}`}` : `${tableLabel(o.tableNumber)}`;
       list.push({ key: `l-${o._id}`, kind: 'parcel', tableNumber: o.tableNumber, place, live: o, local: loc || null });
     });
     openLocal.filter(o => !usedLocal.has(o.id)).forEach(o => {
@@ -487,7 +487,7 @@ export default function OfflineOrders() {
                     <div className="wt-card-number">{e.place}</div>
                     <div className="wt-card-status">
                       <span className="wt-card-dot" style={{ background: busy ? '#FF6B35' : '#38a169' }} />
-                      <span style={{ color: busy ? '#c05621' : '#276749', fontWeight: 700, fontSize: 12 }}>{busy ? 'Occupied' : e.joinedTo ? `Joined T${tableLabel(e.joinedTo)}` : 'Free'}</span>
+                      <span style={{ color: busy ? '#c05621' : '#276749', fontWeight: 700, fontSize: 12 }}>{busy ? 'Occupied' : e.joinedTo ? `Joined ${tableLabel(e.joinedTo)}` : 'Free'}</span>
                     </div>
                     {busy && <div className="wt-card-guests">{qtyOf(lines)} items · ₹{money(amountOf(lines))}</div>}
                     {busy && (

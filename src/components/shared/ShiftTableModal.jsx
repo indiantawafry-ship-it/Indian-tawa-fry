@@ -27,7 +27,7 @@ function TablePicker({ list, value, onPick, busy, sub, empty }) {
                 padding: '10px 4px', borderRadius: 8, cursor: 'pointer', textAlign: 'center', font: 'inherit',
                 border: `2px solid ${on ? '#FF6B35' : '#E2E8F0'}`, background: on ? '#fff3ee' : 'white',
               }}>
-              <div style={{ fontWeight: 800, fontSize: 14 }}>T{tableLabel(t.tableNumber)}</div>
+              <div style={{ fontWeight: 800, fontSize: 14 }}>{tableLabel(t.tableNumber)}</div>
               <div style={{ fontSize: 10.5, color: '#718096', fontWeight: 600 }}>{sub(t)}</div>
             </button>
           );
@@ -90,7 +90,7 @@ export default function ShiftTableModal({ tables, onClose, onDone }) {
         <div className="modal-footer">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Close</button>
           <button type="button" className="btn btn-primary" disabled={busy || !fromNo || !toNo} onClick={shift}>
-            {busy ? 'Shifting…' : fromNo && toNo ? `Shift T${tableLabel(fromNo)} to T${tableLabel(toNo)}` : 'Shift Table'}
+            {busy ? 'Shifting…' : fromNo && toNo ? `Shift ${tableLabel(fromNo)} to ${tableLabel(toNo)}` : 'Shift Table'}
           </button>
         </div>
       </div>

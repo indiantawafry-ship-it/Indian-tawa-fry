@@ -155,7 +155,7 @@ export default function WaiterTables() {
                   aria-label={`Table ${tableLabel(t.tableNumber)}, ${t.status}`}
                 >
                   <div className="wt-card-label">TABLE</div>
-                  <div className="wt-card-number">T{tableLabel(t.tableNumber)}</div>
+                  <div className="wt-card-number">{tableLabel(t.tableNumber)}</div>
 
                   <div className="wt-card-status">
                     <span className="wt-card-dot" style={{ background: cfg.dot }} />
@@ -172,12 +172,12 @@ export default function WaiterTables() {
 
                   {!t.mergedInto && tables.some(x => x.mergedInto === t.tableNumber) && (
                     <div className="wt-card-guests" style={{ background: '#FEFCBF', color: '#744210', fontWeight: 800 }}>
-                      + {tables.filter(x => x.mergedInto === t.tableNumber).map(x => `T${tableLabel(x.tableNumber)}`).join(', ')}
+                      + {tables.filter(x => x.mergedInto === t.tableNumber).map(x => `${tableLabel(x.tableNumber)}`).join(', ')}
                     </div>
                   )}
 
                   {t.mergedInto && (
-                    <div className="wt-card-guests" style={{ background: '#FEFCBF', color: '#744210', fontWeight: 800 }}>Joined with T{tableLabel(t.mergedInto)}</div>
+                    <div className="wt-card-guests" style={{ background: '#FEFCBF', color: '#744210', fontWeight: 800 }}>Joined with {tableLabel(t.mergedInto)}</div>
                   )}
 
                   {kitchen.ready > 0 && (
@@ -208,7 +208,7 @@ export default function WaiterTables() {
         <div className="modal-overlay" onClick={() => setShowCustomerModal(false)}>
           <div className="modal wt-guest-modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Table T{tableLabel(pendingTable.forTable || pendingTable.tableNumber)}{pendingTable.joined?.length ? ` (merged: T${[pendingTable.tableNumber, ...pendingTable.joined].map(tableLabel).join(' + T')})` : ''}</h3>
+              <h3>Table {tableLabel(pendingTable.forTable || pendingTable.tableNumber)}{pendingTable.joined?.length ? ` (merged: ${[pendingTable.tableNumber, ...pendingTable.joined].map(tableLabel).join(' + ')})` : ''}</h3>
               <button className="btn btn-ghost btn-sm" onClick={() => setShowCustomerModal(false)}><XIcon size={16} /></button>
             </div>
             <div className="modal-body">

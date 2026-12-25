@@ -21,7 +21,7 @@ export default function CancelDishModal({ order, dish, wholeOrder = false, onClo
   const max = dish?.maxQuantity || 1;
   // A quick reason, or the manager's own words typed in the box
   const finalReason = reason === CUSTOM ? other.trim() : reason;
-  const place = order.tableNumber ? `T-${tableLabel(order.tableNumber)}` : order.takeawayToken || 'Parcel';
+  const place = order.tableNumber ? `${tableLabel(order.tableNumber)}` : order.takeawayToken || 'Parcel';
 
   const submit = async () => {
     if (!finalReason) { toast.error('Choose a reason or write your own'); return; }

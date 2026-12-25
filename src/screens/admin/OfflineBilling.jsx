@@ -117,7 +117,7 @@ export default function OfflineBilling() {
   // Running orders (online, before the internet went) not yet billed on this PC
   const billedHere = new Set(bills.filter(b => b.linkedOrderId && b.status !== 'cancelled' && b.clientId !== editing?.clientId).map(b => b.linkedOrderId));
   const running = (live.orders || []).filter(o => !billedHere.has(o._id));
-  const placeOf = (o) => (o.tableNumber && o.orderType !== 'takeaway' ? `T${tableLabel(o.tableNumber)}` : `Parcel ${o.takeawayToken || `#${o.orderNumber}`}`);
+  const placeOf = (o) => (o.tableNumber && o.orderType !== 'takeaway' ? `${tableLabel(o.tableNumber)}` : `Parcel ${o.takeawayToken || `#${o.orderNumber}`}`);
   // Bill a running order: its dishes fill in; add what the captain served offline, then Save
   const pickRunning = (o) => {
     if (cart.length && !window.confirm(`Replace the dishes on this bill with ${placeOf(o)}'s online order?`)) return;
@@ -182,7 +182,7 @@ export default function OfflineBilling() {
         editedAt: editing ? new Date().toISOString() : undefined,
         discount: discountGiven,
         noGst,
-        place: linked ? linked.place : tableNumber ? `T${tableLabel(tableNumber)}` : 'Parcel',
+        place: linked ? linked.place : tableNumber ? `${tableLabel(tableNumber)}` : 'Parcel',
         linkedOrderId: linked?._id || null,
         linkedOrderNumber: linked?.orderNumber || null,
         linkedItems: linked?.items || null,

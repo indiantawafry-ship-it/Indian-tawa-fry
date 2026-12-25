@@ -40,7 +40,7 @@ export default function BillableOrderList({ orders, selectedId, onSelect, loadin
               <strong>
                 {isTakeaway
                   ? `Parcel ${o.takeawayToken ? `(${o.takeawayToken})` : `#${o.orderNumber}`}${o.customerName ? ` • ${o.customerName}` : ''}`
-                  : `Order #${o.orderNumber} — Table T${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + T')}`}
+                  : `Order #${o.orderNumber} — Table ${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + ')}`}
               </strong>
               <span className="badge badge-orange">₹{o.totalAmount}</span>
             </div>

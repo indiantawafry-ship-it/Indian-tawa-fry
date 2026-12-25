@@ -22,7 +22,7 @@ const STATUS_COLORS = {
 
 const placeOf = (o) => (o.orderType === 'takeaway'
   ? `Parcel${o.takeawayToken ? ` ${o.takeawayToken}` : ''}`
-  : `T${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + T')}`);
+  : `${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + ')}`);
 
 export default function WaiterOrders() {
   const [orders, setOrders]     = useState([]);
@@ -164,7 +164,7 @@ export default function WaiterOrders() {
                           <span className="rs-qty">{i.quantity}×</span>
                           <span className="rs-name">
                             {i.name}
-                            {i.tableNumber && i.tableNumber !== o.tableNumber && <em> · for T{tableLabel(i.tableNumber)}</em>}
+                            {i.tableNumber && i.tableNumber !== o.tableNumber && <em> · for {tableLabel(i.tableNumber)}</em>}
                           </span>
                         </li>
                       ))}
@@ -208,7 +208,7 @@ export default function WaiterOrders() {
                     <div className="wo-card-top">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span className="wo-order-num">#{o.orderNumber}</span>
-                        <span className="wo-table-chip">{o.orderType === 'takeaway' ? `Parcel ${o.takeawayToken ? `(${o.takeawayToken})` : ''}` : `T${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + T')}`}</span>
+                        <span className="wo-table-chip">{o.orderType === 'takeaway' ? `Parcel ${o.takeawayToken ? `(${o.takeawayToken})` : ''}` : `${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + ')}`}</span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span className={`badge ${STATUS_COLORS[o.status]}`}>
@@ -253,7 +253,7 @@ export default function WaiterOrders() {
                         {o.items.map((item, i) => (
                           <div key={i} className="wo-detail-item">
                             <div style={{ flex: 1 }}>
-                              <div style={{ fontWeight: 600, fontSize: 13 }}>{item.name}{item.tableNumber && item.tableNumber !== o.tableNumber && (<span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: '#fff', background: '#C05621', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>for T{tableLabel(item.tableNumber)}</span>)}{item.ready && !item.served && (<span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 800, color: '#fff', background: '#38A169', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>✅ Ready</span>)}</div>
+                              <div style={{ fontWeight: 600, fontSize: 13 }}>{item.name}{item.tableNumber && item.tableNumber !== o.tableNumber && (<span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: '#fff', background: '#C05621', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>for {tableLabel(item.tableNumber)}</span>)}{item.ready && !item.served && (<span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 800, color: '#fff', background: '#38A169', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>✅ Ready</span>)}</div>
                               {item.notes && (
                                 <div style={{ fontSize: 11, color: '#FF6B35', fontStyle: 'italic' }}>{item.notes}</div>
                               )}
@@ -292,7 +292,7 @@ export default function WaiterOrders() {
                   </div>
                   <div style={{ marginBottom: 12 }}>
                     <div className="flex-between text-sm" style={{ marginBottom: 6 }}>
-                      <span className="text-muted">Table</span><strong>T{tableLabel(selected.tableNumber)}</strong>
+                      <span className="text-muted">Table</span><strong>{tableLabel(selected.tableNumber)}</strong>
                     </div>
                     <div className="flex-between text-sm" style={{ marginBottom: 6 }}>
                       <span className="text-muted">Guests</span><span>{selected.customerCount}</span>
@@ -306,7 +306,7 @@ export default function WaiterOrders() {
                   {selected.items.map((item, i) => (
                     <div key={i} className="cart-item">
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>{item.name}{item.tableNumber && item.tableNumber !== selected.tableNumber && (<span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: '#fff', background: '#C05621', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>for T{tableLabel(item.tableNumber)}</span>)}{item.ready && !item.served && (<span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 800, color: '#fff', background: '#38A169', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>✅ Ready</span>)}</div>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>{item.name}{item.tableNumber && item.tableNumber !== selected.tableNumber && (<span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: '#fff', background: '#C05621', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>for {tableLabel(item.tableNumber)}</span>)}{item.ready && !item.served && (<span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 800, color: '#fff', background: '#38A169', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>✅ Ready</span>)}</div>
                         {item.notes && (
                           <div style={{ fontSize: 11, color: '#FF6B35', fontStyle: 'italic' }}>{item.notes}</div>
                         )}

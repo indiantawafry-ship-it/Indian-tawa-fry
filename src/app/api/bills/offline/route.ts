@@ -127,7 +127,7 @@ async function closeLinkedOrder({ ctx, linkedId, clientId, items, paymentMode, b
   const row = await getOrderRow(linkedId, ctx.restaurantId);
   if (!row) throw conflict('Its online order was not found (deleted?).');
   const order = orderDoc(row);
-  const ref = `order #${order.orderNumber}${order.tableNumber ? ` (T${tableLabel(order.tableNumber)})` : ''}`;
+  const ref = `order #${order.orderNumber}${order.tableNumber ? ` (${tableLabel(order.tableNumber)})` : ''}`;
   if (order.status === 'completed') throw conflict(`${ref} was already billed online. Check Bill History before uploading this bill.`);
   if (order.status === 'cancelled') throw conflict(`${ref} was cancelled online.`);
   if (order.status === 'awaiting') throw conflict(`${ref} is waiting for a captain to accept it.`);

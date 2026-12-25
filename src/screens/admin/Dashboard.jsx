@@ -161,7 +161,7 @@ export default function Dashboard() {
                   color: t.status === 'available' ? '#276749' : t.status === 'occupied' ? '#c05621' : '#744210',
                   border: `1.5px solid ${t.status === 'available' ? '#9ae6b4' : t.status === 'occupied' ? '#fbd38d' : '#faf089'}`
                 }}>
-                  T{tableLabel(t.tableNumber)}
+                  {tableLabel(t.tableNumber)}
                   <div style={{ fontSize: 10, fontWeight: 400, marginTop: 2 }}>{t.status === 'reserved' ? 'allocated' : t.status}</div>
                 </div>
               ))}

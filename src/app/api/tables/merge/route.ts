@@ -83,7 +83,7 @@ export const POST = route(async (req) => {
     staffMessage(ctx.restaurantId, 'table-updated'),
   ]);
   return json({
-    message: `${tables.map(n => `T${tableLabel(n)}`).join(', ')} joined to T${tableLabel(mainTable)}`
+    message: `${tables.map(n => `${tableLabel(n)}`).join(', ')} joined to ${tableLabel(mainTable)}`
       + (result.combined ? ` · ${result.combined} order${result.combined > 1 ? 's' : ''} combined into one bill` : ''),
     order,
   });

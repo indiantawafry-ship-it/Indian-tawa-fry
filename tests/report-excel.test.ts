@@ -63,7 +63,7 @@ describe('Excel reports', () => {
     const bills = values(wb.getWorksheet('Bill-wise')!);
     const head = bills.find(r => r[0] === 'Bill No')!;
     expect(head).toEqual(['Bill No', 'Time', 'Table / Parcel', 'Customer', 'Items', 'Subtotal', 'Discount', 'Net Amount', 'Payment']);
-    expect(bills).toContainEqual([1, expect.any(String), 'Table 5', 'Saad', 14, 2800, 0, 2800, 'UPI']);
+    expect(bills).toContainEqual([1, expect.any(String), 'Table T5', 'Saad', 14, 2800, 0, 2800, 'UPI']);
     expect(bills).toContainEqual([2, expect.any(String), 'Parcel TK-1004', 'SAAD', 1, 220, 0, 220, 'CASH']);
     expect(bills[bills.length - 1].slice(0, 8)).toEqual(['TOTAL', '', '', '', 15, 3020, 0, 3020]);
 

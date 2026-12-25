@@ -1,13 +1,20 @@
 // Table numbers and AC / Non-AC sections, shared by the server and every screen.
 //
-// The database keeps whole numbers; the restaurant names tables "block.table":
-//   101 -> "1.1", 1102 -> "11.2". Numbers below 100 show as they are ("7").
+// The database keeps whole numbers, block * 100 + table. The hotel names its tables by section:
+//   101 -> "LT1" (Lower), 201 -> "UP1" (Upper), 301 -> "DT1" (Dastarkhan).
+// Any other number keeps the old style: 402 -> "T4.2", 7 -> "T7".
 
 export const TABLE_SECTIONS = [
   { value: 'dastarkhan', label: 'Dastarkhan' },
   { value: 'upper', label: 'Upper' },
   { value: 'lower', label: 'Lower' },
 ];
+
+const BLOCKS = {
+  1: { prefix: 'LT', section: 'lower' },
+  2: { prefix: 'UP', section: 'upper' },
+  3: { prefix: 'DT', section: 'dastarkhan' },
+};
 
 export const DEFAULT_SECTION = 'dastarkhan';
 
@@ -16,16 +23,26 @@ export const isSection = (value) => TABLE_SECTIONS.some(s => s.value === value);
 export const sectionLabel = (section) =>
   TABLE_SECTIONS.find(s => s.value === section)?.label || 'Dastarkhan';
 
+// The section a table's name belongs to (LT -> lower ...), or null for other numbers
+export const sectionOfTable = (n) => BLOCKS[Math.floor(Number(n) / 100)]?.section || null;
+
 export function tableLabel(n) {
   const num = Number(n);
   if (!Number.isInteger(num) || num <= 0) return n == null ? '' : String(n);
-  return num >= 100 ? `${Math.floor(num / 100)}.${num % 100}` : String(num);
+  if (num < 100) return `T${num}`;
+  const block = Math.floor(num / 100);
+  return BLOCKS[block] ? `${BLOCKS[block].prefix}${num % 100}` : `T${block}.${num % 100}`;
 }
 
-// "1.1" -> 101, "11.2" -> 1102, "7" -> 7. Anything else (or a plain number of 100+,
+// "LT1" or "1.1" -> 101, "UP3" -> 203, "11.2" -> 1102, "7" -> 7. Anything else (or a plain number of 100+,
 // which would clash with a "block.table" number) -> null.
 export function parseTableNumber(input) {
   const s = String(input ?? '').trim();
+  const named = /^(LT|UP|DT)\s*-?\s*(\d{1,2})$/i.exec(s);
+  if (named) {
+    const block = Object.keys(BLOCKS).find(b => BLOCKS[b].prefix === named[1].toUpperCase());
+    return Number(named[2]) >= 1 ? Number(block) * 100 + Number(named[2]) : null;
+  }
   let m = /^(\d{1,2})\.(\d{1,2})$/.exec(s);
   if (m) {
     const block = Number(m[1]);

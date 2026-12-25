@@ -79,7 +79,7 @@ export const POST = route(async (req) => {
     }
   }
 
-  const label = place || (body.tableNumber ? `T${tableLabel(Number(body.tableNumber))}` : 'Parcel');
+  const label = place || (body.tableNumber ? `${tableLabel(Number(body.tableNumber))}` : 'Parcel');
   const result = await rpc('place_order_once', {
     p: {
       restaurant_id: ctx.restaurantId,

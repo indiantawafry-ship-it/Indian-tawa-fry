@@ -47,5 +47,5 @@ export const POST = route(async (req) => {
     // Own event: "order-updated" would tell the kitchen that dishes were added
     staffMessage(ctx.restaurantId, 'table-shifted', { order, from, to }),
   ]);
-  return json({ message: `T${tableLabel(from)} shifted to T${tableLabel(to)}`, order });
+  return json({ message: `${tableLabel(from)} shifted to ${tableLabel(to)}`, order });
 }, 400);

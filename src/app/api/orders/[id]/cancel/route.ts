@@ -1,4 +1,4 @@
-import { requireManager, requireStaffNotKitchen } from '@/server/auth';
+import { isManagerRole, requireStaffNotKitchen } from '@/server/auth';
 import { CANCEL_REASONS, cancellationMessages, recordCancellations } from '@/server/cancellations';
 import { db, must, rpc } from '@/server/db';
 import { getOrder, getOrderRow } from '@/server/data';
@@ -7,12 +7,12 @@ import { orderDoc } from '@/server/mappers';
 import { cancelOrderItems, restoreItemTables } from '@/server/orders';
 import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
 
-// Admin / manager only: cancel dishes the guest no longer wants, or the whole order.
+// Captain, manager or admin: cancel dishes the guest no longer wants, or the whole order.
 //   body: { items: [{ name, quantity }], reason }  or  { wholeOrder: true, reason }
 // Cancelled dishes are removed from the order (so never billed) and recorded with the reason
-// and who did it. Captains / waiters cannot cancel: they ask the manager.
+// and who did it. A dish already served can be cancelled by the admin / manager only.
 export const POST = route(async (req, { id }) => {
-  const ctx = await requireManager();
+  const ctx = await requireStaffNotKitchen();
   const body = await readBody(req);
   if (!isUuid(id)) throw new ApiError(404, 'Order not found');
 
@@ -27,7 +27,7 @@ export const POST = route(async (req, { id }) => {
   const requested = wholeOrder
     ? order.items.map(i => ({ name: i.name, quantity: i.quantity }))
     : (Array.isArray(body.items) ? body.items : []);
-  const { items, removed } = cancelOrderItems(order, requested, { allowServed: true });
+  const { items, removed } = cancelOrderItems(order, requested, { allowServed: isManagerRole(ctx.user.role) });
 
   if (items.length === 0) {
     // Nothing left: the order itself is cancelled and the table is freed

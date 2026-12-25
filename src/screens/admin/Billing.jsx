@@ -184,7 +184,7 @@ export default function Billing() {
                         </span>
                       ) : (
                         <span className="badge" style={{ background: '#EBF8FF', color: '#2B6CB0', border: '1px solid #BEE3F8' }}>
-                          T{tableLabel(b.tableNumber)}
+                          {tableLabel(b.tableNumber)}
                         </span>
                       )}
                     </td>

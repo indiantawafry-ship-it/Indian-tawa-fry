@@ -177,7 +177,7 @@ export default function Reports() {
                             <tr key={b._id}>
                               <td><strong>#{b.billNumber}</strong></td>
                               <td>#{b.orderNumber}</td>
-                              <td>T{tableLabel(b.tableNumber)}</td>
+                              <td>{tableLabel(b.tableNumber)}</td>
                               <td><strong style={{ color: '#FF6B35' }}>₹{b.totalAmount}</strong></td>
                               <td><span className="badge badge-green" style={{ textTransform: 'uppercase' }}>{b.paymentMode}</span></td>
                               <td className="text-sm text-muted">{new Date(b.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</td>

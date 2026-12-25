@@ -4,7 +4,7 @@ import { ApiError, json, readBody, route } from '@/server/http';
 import { tableDoc } from '@/server/mappers';
 import { broadcast, staffMessage } from '@/server/realtime';
 import { toPositiveInt } from '@/server/validate';
-import { DEFAULT_SECTION, isSection, parseTableNumber, tableLabel } from '@/lib/tables';
+import { DEFAULT_SECTION, isSection, parseTableNumber, sectionOfTable, tableLabel } from '@/lib/tables';
 
 export const GET = route(async () => {
   const ctx = await requireStaff();
@@ -15,10 +15,11 @@ export const GET = route(async () => {
 export const POST = route(async (req) => {
   const ctx = await requireManager();
   const body = await readBody(req);
-  // "1.1" style (block.table) or a plain number below 100
+  // "LT8" / "UP9" / "DT8" (or the old "1.8" style, or a plain number below 100)
   const tableNumber = parseTableNumber(body.tableNumber);
-  if (!tableNumber) throw new ApiError(400, 'Enter a valid table number, e.g. 1.1 or 7');
-  const section = isSection(body.section) ? body.section : DEFAULT_SECTION;
+  if (!tableNumber) throw new ApiError(400, 'Enter a valid table number, e.g. LT8, UP9 or DT8');
+  // An LT table is always in Lower, UP in Upper, DT in Dastarkhan
+  const section = sectionOfTable(tableNumber) || (isSection(body.section) ? body.section : DEFAULT_SECTION);
 
   const { data: existing } = await db().from('restaurant_tables').select('id')
     .eq('restaurant_id', ctx.restaurantId).eq('table_number', tableNumber).maybeSingle();
