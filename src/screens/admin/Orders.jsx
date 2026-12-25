@@ -6,16 +6,11 @@ import toast from 'react-hot-toast';
 
 import { useNavigate } from '@/lib/router';
 import CancelDishModal from '../../components/shared/CancelDishModal';
-import { BanknoteIcon, CreditCardIcon, SmartphoneIcon, XIcon } from 'lucide-react';
+import PaymentModal from '../../components/billing/PaymentModal';
+import { XIcon } from 'lucide-react';
 import { tableLabel } from '@/lib/tables';
 import { useSocket } from '../../context/SocketContext';
 import Loader from '../../components/shared/Loader';
-
-const PAYMENT_OPTIONS = [
-  { mode: 'cash', label: 'Cash' },
-  { mode: 'card', label: 'Card' },
-  { mode: 'upi', label: 'UPI' },
-];
 
 // "completed" is not in the manual flow: an order is completed only by generating its bill
 const STATUS_FLOW = ['pending', 'accepted', 'preparing', 'ready', 'served'];
@@ -33,7 +28,6 @@ export default function Orders() {
   const [typeFilter, setTypeFilter] = useState('all'); // 'all' | 'dine_in' | 'takeaway'
   const [selected, setSelected] = useState(null);
   const [paymentOrder, setPaymentOrder] = useState(null); // billed order whose payment mode is being set
-  const [savingPayment, setSavingPayment] = useState(false);
   const [cancelTarget, setCancelTarget] = useState(null); // { order, dish } | { order, wholeOrder: true }
   const [cancellations, setCancellations] = useState([]); // of the selected order
 
@@ -77,22 +71,6 @@ export default function Orders() {
       if (selected?._id === id) setSelected(null);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not update the order');
-    }
-  };
-
-  // How the customer paid a billed order — saved on the bill, used by Reports and the Excel download
-  const savePayment = async (mode) => {
-    if (!paymentOrder || savingPayment) return;
-    setSavingPayment(true);
-    try {
-      await axios.put(`/api/orders/${paymentOrder._id}/payment`, { paymentMode: mode });
-      toast.success(`Order #${paymentOrder.orderNumber} marked as paid by ${mode.toUpperCase()}`);
-      setPaymentOrder(null);
-      load();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not save the payment mode');
-    } finally {
-      setSavingPayment(false);
     }
   };
 
@@ -337,45 +315,10 @@ export default function Orders() {
           onClose={() => setCancelTarget(null)} onDone={afterCancel} />
       )}
 
-      {/* ─── PAYMENT MODE MODAL ─── */}
       {paymentOrder && (
-        <div className="modal-overlay" onClick={() => setPaymentOrder(null)}>
-          <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>How did the customer pay?</h3>
-              <button className="btn btn-ghost btn-sm" onClick={() => setPaymentOrder(null)}><XIcon size={16} /></button>
-            </div>
-            <div className="modal-body">
-              <div style={{ background: '#F7FAFC', border: '1px solid #E2E8F0', borderRadius: 8, padding: '10px 14px', marginBottom: 18, fontSize: 13 }}>
-                <div className="flex-between">
-                  <span className="text-muted">Order</span>
-                  <strong>#{paymentOrder.orderNumber} — {paymentOrder.orderType === 'takeaway' ? `Parcel ${paymentOrder.takeawayToken || ''}` : `Table T${tableLabel(paymentOrder.tableNumber)}`}</strong>
-                </div>
-                <div className="flex-between" style={{ marginTop: 4 }}>
-                  <span className="text-muted">Bill No</span>
-                  <strong>{paymentOrder.bill.dailyBillNumber ?? paymentOrder.bill.billNumber}</strong>
-                </div>
-                <div className="flex-between" style={{ marginTop: 4 }}>
-                  <span className="text-muted">Amount</span>
-                  <strong style={{ color: '#FF6B35' }}>₹{paymentOrder.bill.totalAmount}</strong>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 10 }}>
-                {PAYMENT_OPTIONS.map(({ mode, label }) => (
-                  <button key={mode} disabled={savingPayment} onClick={() => savePayment(mode)}
-                    className={`btn btn-lg ${paymentOrder.bill.paymentMode === mode ? 'btn-primary' : 'btn-ghost'}`}
-                    style={{ flex: 1, flexDirection: 'column', gap: 4, padding: '14px 8px' }}>
-                    {mode === 'cash' ? <BanknoteIcon size={22} /> : mode === 'upi' ? <SmartphoneIcon size={22} /> : <CreditCardIcon size={22} />}
-                    <span style={{ fontWeight: 700 }}>{label}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="text-sm text-muted" style={{ marginTop: 12, textAlign: 'center' }}>
-                Currently: <strong style={{ textTransform: 'uppercase' }}>{paymentOrder.bill.paymentMode}</strong>. Tap a method to change it.
-              </p>
-            </div>
-          </div>
-        </div>
+        <PaymentModal orderId={paymentOrder._id} orderNumber={paymentOrder.orderNumber} orderType={paymentOrder.orderType}
+          takeawayToken={paymentOrder.takeawayToken} tableNumber={paymentOrder.tableNumber} bill={paymentOrder.bill}
+          onClose={() => setPaymentOrder(null)} onSaved={() => { setPaymentOrder(null); load(); }} />
       )}
     </div>
   );

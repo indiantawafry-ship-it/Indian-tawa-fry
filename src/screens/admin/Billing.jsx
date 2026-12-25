@@ -9,6 +9,7 @@ import BillComposer from '../../components/billing/BillComposer';
 import BillReceipt from '../../components/billing/BillReceipt';
 import BillableOrderList from '../../components/billing/BillableOrderList';
 import EditBillModal from '../../components/billing/EditBillModal';
+import PaymentModal from '../../components/billing/PaymentModal';
 import { printReceipt, receiptBillNo } from '../../components/billing/receipt';
 import { DEFAULT_BILL_COPIES, getBillCopies, setBillCopies } from '../../components/billing/bill-copies';
 import { ReceiptIcon } from 'lucide-react';
@@ -29,6 +30,7 @@ export default function Billing() {
   const [bills, setBills] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [lastBill, setLastBill] = useState(null);
+  const [payBill, setPayBill] = useState(null); // just printed: ask how the customer paid
   const [tab, setTab] = useState('generate');
   const [editBill, setEditBill] = useState(null); // Bill History → Edit & Print
   // How many copies this computer prints of every bill (remembered on this computer)
@@ -77,6 +79,7 @@ export default function Billing() {
 
   const handleBilled = (bill) => {
     setLastBill(bill);
+    setPayBill(bill);
     setSelectedOrder(null);
     loadOrders();
     loadBills();
@@ -221,6 +224,13 @@ export default function Billing() {
           </div>
         )}
       </div>
+
+      {payBill && (
+        <PaymentModal justBilled orderId={payBill.orderId} orderNumber={payBill.orderNumber} orderType={payBill.orderType}
+          takeawayToken={payBill.takeawayToken} tableNumber={payBill.tableNumber} bill={payBill}
+          onClose={() => setPayBill(null)}
+          onSaved={(updated) => { setPayBill(null); setLastBill(prev => (prev?._id === updated._id ? updated : prev)); loadBills(); }} />
+      )}
 
       {editBill && (
         <EditBillModal bill={editBill} restaurant={restaurant} onClose={() => setEditBill(null)}
