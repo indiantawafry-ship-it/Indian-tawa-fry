@@ -6,6 +6,7 @@ import { BanknoteIcon, ClipboardListIcon, CreditCardIcon, IndianRupeeIcon, Smart
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { businessInstant } from '@/lib/business-day';
+import { TABLE_SECTIONS } from '@/lib/tables';
 import Loader from '../../components/shared/Loader';
 
 const money = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -32,12 +33,13 @@ function Stat({ icon, color, value, label }) {
 export default function TodayReport() {
   const socket = useSocket();
   const { restaurant } = useAuth();
-  const [report, setReport] = useState(null);
+  const [data, setData] = useState(null);
+  const [section, setSection] = useState('all');
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const load = () => axios.get('/api/reports/today')
-      .then(r => { setReport(r.data); setFailed(false); })
+      .then(r => { setData(r.data); setFailed(false); })
       .catch(() => setFailed(true));
     load();
     // At once on every bill or payment change; the timer is the safety net
@@ -50,6 +52,8 @@ export default function TodayReport() {
     };
   }, [socket]);
 
+  const report = section === 'all' ? data : data?.sections?.[section];
+
   return (
     <div>
       <div className="page-header">
@@ -57,6 +61,11 @@ export default function TodayReport() {
           <h1>Today&apos;s Report</h1>
           <span className="text-sm text-muted">{businessInstant(new Date(), restaurant?.dayStartHour).toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
         </div>
+        <select className="form-select" aria-label="Table section" value={section} onChange={e => setSection(e.target.value)}
+          style={{ width: 'auto', minWidth: 150, fontWeight: 700 }}>
+          <option value="all">All</option>
+          {TABLE_SECTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+        </select>
       </div>
       <div className="page-body">
         {!report && !failed && <Loader label="Loading report…" />}

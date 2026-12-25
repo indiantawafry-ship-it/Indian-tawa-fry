@@ -57,3 +57,12 @@ export function parseTableNumber(input) {
   if (m && Number(s) >= 1) return Number(s);
   return null;
 }
+
+// The section a bill belongs to, or null for a parcel. `sections` = { table number: section }.
+// A bill made offline has no table number: its table is in the name ("Offline bill · LT1",
+// or "T1.1" from a device that was not refreshed yet).
+export function sectionOfBill({ tableNumber, customerName }, sections = {}) {
+  const offline = /^Offline(?: bill)? · T?(\S+)$/.exec(customerName || '');
+  const number = Number(tableNumber) || (offline ? parseTableNumber(offline[1]) : null);
+  return number ? sections[number] || sectionOfTable(number) : null;
+}

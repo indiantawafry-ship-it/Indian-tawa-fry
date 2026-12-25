@@ -6,3 +6,4 @@ export function sectionOfTable(n: unknown): 'dastarkhan' | 'upper' | 'lower' | n
 export function tableLabel(n: number | string | null | undefined): string;
 export function typedGuestName(name: string | null | undefined): string;
 export function parseTableNumber(input: unknown): number | null;
+export function sectionOfBill(bill: { tableNumber?: number | null; customerName?: string | null }, sections?: Record<number, string>): string | null;
