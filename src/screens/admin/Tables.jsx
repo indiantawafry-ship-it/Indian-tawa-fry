@@ -266,9 +266,9 @@ export default function Tables() {
               <div className="modal-body">
                 <div className="form-group">
                   <label className="form-label">Table Number</label>
-                  <input className="form-input" type="text" placeholder="e.g. DT8" required
+                  <input className="form-input" type="text" placeholder="e.g. DT.8" required
                     value={form.tableNumber} onChange={e => setForm(p => ({ ...p, tableNumber: e.target.value, section: sectionOfTable(parseTableNumber(e.target.value)) || p.section }))} />
-                  <div className="text-sm text-muted" style={{ marginTop: 4 }}>LT8 = Lower, UP9 = Upper, DT8 = Dastarkhan</div>
+                  <div className="text-sm text-muted" style={{ marginTop: 4 }}>LT.8 = Lower, UP.9 = Upper, DT.8 = Dastarkhan</div>
                 </div>
                 <div className="form-group">
                   <label className="form-label">Section</label>

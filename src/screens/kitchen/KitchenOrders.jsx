@@ -175,6 +175,8 @@ export default function KitchenOrders({ offlinePage = false }) {
   const sending = useRef(false);
   const hasOrders = useRef(false);         // orders on screen, live or saved
   const [syncedAt, setSyncedAt] = useState(null); // when these orders were last known to be right
+  const loadedOnce = useRef(false);
+  const heard = useRef(null);              // rounds of dishes the bell has rung for (null = nothing loaded yet)
   const orders = sortOrders(uniqueById(rawOrders)).map(o => withTaps(o, taps));
 
   const markFresh = (id) => {
@@ -183,6 +185,15 @@ export default function KitchenOrders({ offlinePage = false }) {
     freshTimers.current[id] = setTimeout(() => setFresh(f => { const n = { ...f }; delete n[id]; return n; }), FRESH_MS);
   };
   useEffect(() => () => Object.values(freshTimers.current).forEach(clearTimeout), []);
+
+  // The bell rings once for every new order and every added round of dishes, also when it only
+  // came with a refresh (live updates were cut). Orders already there when the screen opens are silent.
+  const ringForNew = useCallback((list, opening = false) => {
+    const rounds = list.map(o => `${o._id}:${o.batchCount || 1}`);
+    const isNew = rounds.some(r => !heard.current?.has(r));
+    heard.current = new Set([...(heard.current || []), ...rounds]);
+    if (isNew && !opening) playChime();
+  }, []);
 
   const setTaps = useCallback((next) => {
     tapsRef.current = next;
@@ -206,7 +217,10 @@ export default function KitchenOrders({ offlinePage = false }) {
     try {
       const res = await axios.get('/api/orders?active=true', { timeout: REQUEST_MS });
       hasOrders.current = true;
-      setOrders(uniqueById(res.data.filter(isOpen)));
+      const open = uniqueById(res.data.filter(isOpen));
+      ringForNew(open.filter(o => o.items.some(i => !i.served)), !loadedOnce.current);
+      loadedOnce.current = true;
+      setOrders(open);
       setSyncedAt(new Date().toISOString());
     } catch {
       // Orders already on screen stay; a screen just opened shows the saved ones
@@ -215,7 +229,7 @@ export default function KitchenOrders({ offlinePage = false }) {
     } finally {
       setLoading(false);
     }
-  }, [offlinePage, showSaved]);
+  }, [offlinePage, showSaved, ringForNew]);
 
   // Keep the saved copy the same as the screen
   useEffect(() => { if (syncedAt && !offlinePage) saveKitchenOrders(syncedAt, rawOrders).catch(() => {}); }, [rawOrders, syncedAt, offlinePage]);
@@ -285,6 +299,7 @@ export default function KitchenOrders({ offlinePage = false }) {
       if (order.status === 'awaiting') return;
       setOrders(prev => [order, ...prev.filter(o => o._id !== order._id)]);
       markFresh(order._id);
+      ringForNew([order]);
       toast.success(`New order · ${order.orderType === 'takeaway' ? 'Parcel' : `${tableLabel(order.tableNumber)}`} · #${order.orderNumber}`, { duration: 6000 });
     });
 
@@ -300,6 +315,7 @@ export default function KitchenOrders({ offlinePage = false }) {
       const added = updated.items.filter(i => !i.served && i.batchNumber === updated.batchCount && updated.batchCount > 1).length;
       if (added > 0) {
         markFresh(updated._id);
+        ringForNew([updated]);
         toast(`${tableLabel(updated.tableNumber)} · #${updated.orderNumber}: ${added} new dish${added > 1 ? 'es' : ''}`, {
           duration: 8000, style: { background: '#FFFBEB', border: '2px solid #F6AD55', fontWeight: 700 },
         });
@@ -345,7 +361,7 @@ export default function KitchenOrders({ offlinePage = false }) {
     return () => {
       ['new-order', 'order-updated', 'order-status-updated', 'items-served', 'items-cancelled', 'items-ready', 'table-shifted'].forEach(e => socket.off(e));
     };
-  }, [socket]);
+  }, [socket, ringForNew]);
 
   const tap = (order, items, change) => {
     setTaps(addTaps(tapsRef.current, order._id, items.map(i => i._id), change));

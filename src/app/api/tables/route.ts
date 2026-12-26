@@ -15,9 +15,9 @@ export const GET = route(async () => {
 export const POST = route(async (req) => {
   const ctx = await requireManager();
   const body = await readBody(req);
-  // "LT8" / "UP9" / "DT8" (or the old "1.8" style, or a plain number below 100)
+  // "LT.8" / "UP.9" / "DT.8" (or the old "1.8" style, or a plain number below 100)
   const tableNumber = parseTableNumber(body.tableNumber);
-  if (!tableNumber) throw new ApiError(400, 'Enter a valid table number, e.g. LT8, UP9 or DT8');
+  if (!tableNumber) throw new ApiError(400, 'Enter a valid table number, e.g. LT.8, UP.9 or DT.8');
   // An LT table is always in Lower, UP in Upper, DT in Dastarkhan
   const section = sectionOfTable(tableNumber) || (isSection(body.section) ? body.section : DEFAULT_SECTION);
 

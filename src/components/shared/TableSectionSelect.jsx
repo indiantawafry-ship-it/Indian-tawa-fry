@@ -27,7 +27,8 @@ export function useTableSection() {
   return [section, choose];
 }
 
-export default function TableSectionSelect({ value, onChange, counts = {}, style }) {
+// withAll: adds an "All" choice at the top (value 'all'), for Billing and the report
+export default function TableSectionSelect({ value, onChange, counts = {}, withAll = false, style }) {
   return (
     <select
       className="form-select"
@@ -36,6 +37,7 @@ export default function TableSectionSelect({ value, onChange, counts = {}, style
       onChange={e => onChange(e.target.value)}
       style={{ width: 'auto', minWidth: 150, fontWeight: 700, ...style }}
     >
+      {withAll && <option value="all">All</option>}
       {TABLE_SECTIONS.map(s => (
         <option key={s.value} value={s.value}>
           {s.label}{counts[s.value] !== undefined ? ` (${counts[s.value]})` : ''}

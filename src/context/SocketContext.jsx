@@ -20,6 +20,7 @@ export function playChime() {
       osc.connect(gain).connect(ctx.destination);
       osc.start(ctx.currentTime + i * 0.18);
       osc.stop(ctx.currentTime + i * 0.18 + 0.35);
+      if (i === 1) osc.onended = () => ctx.close(); // the kitchen screen rings all day
     });
   } catch {
     // Audio not available (e.g. browser blocked autoplay) — the toast still shows.

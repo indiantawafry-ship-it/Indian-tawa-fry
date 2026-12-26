@@ -6,8 +6,9 @@ import { BanknoteIcon, ClipboardListIcon, CreditCardIcon, IndianRupeeIcon, Smart
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { businessInstant } from '@/lib/business-day';
-import { TABLE_SECTIONS, tableLabel } from '@/lib/tables';
+import { tableLabel } from '@/lib/tables';
 import Loader from '../../components/shared/Loader';
+import TableSectionSelect from '../../components/shared/TableSectionSelect';
 
 const money = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const billCount = (n) => `${n} bill${n === 1 ? '' : 's'}`;
@@ -83,11 +84,7 @@ export default function TodayReport() {
 
             <div className="flex-between" style={{ margin: '8px 0 14px', gap: 12 }}>
               <h3 style={{ fontFamily: 'Inter', fontWeight: 700, fontSize: '1rem' }}>Bills</h3>
-              <select className="form-select" aria-label="Table section" value={section} onChange={e => setSection(e.target.value)}
-                style={{ width: 'auto', minWidth: 150, fontWeight: 700 }}>
-                <option value="all">All</option>
-                {TABLE_SECTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
+              <TableSectionSelect withAll value={section} onChange={setSection} />
             </div>
             <div className="table-wrapper">
               <table>

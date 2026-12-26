@@ -13,7 +13,8 @@ import PaymentModal from '../../components/billing/PaymentModal';
 import { printReceipt, receiptBillNo } from '../../components/billing/receipt';
 import { DEFAULT_BILL_COPIES, getBillCopies, setBillCopies } from '../../components/billing/bill-copies';
 import { ReceiptIcon } from 'lucide-react';
-import { tableLabel } from '@/lib/tables';
+import TableSectionSelect from '../../components/shared/TableSectionSelect';
+import { sectionOfBill, tableLabel } from '@/lib/tables';
 
 const actionBtn = {
   display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -33,6 +34,18 @@ export default function Billing() {
   const [payBill, setPayBill] = useState(null); // just printed: ask how the customer paid
   const [tab, setTab] = useState('generate');
   const [editBill, setEditBill] = useState(null); // Bill History → Edit & Print
+  // Filter for both lists: All, or the tables of one section (parcels are only in All)
+  const [section, setSection] = useState('all');
+  const [tableSections, setTableSections] = useState({}); // { table number: section }
+  useEffect(() => {
+    axios.get('/api/tables').then(r => setTableSections(Object.fromEntries(r.data.map(t => [t.tableNumber, t.section])))).catch(() => {});
+  }, []);
+  const inSection = (x, chosen = section) => chosen === 'all' || sectionOfBill(x, tableSections) === chosen;
+  const chooseSection = (next) => {
+    setSection(next);
+    // Don't leave a bill open on the right for an order that is no longer in the list
+    if (selectedOrder && !inSection(selectedOrder, next)) setSelectedOrder(null);
+  };
   // How many copies this computer prints of every bill (remembered on this computer)
   const [copies, setCopies] = useState(DEFAULT_BILL_COPIES);
   useEffect(() => { setCopies(getBillCopies()); }, []);
@@ -85,6 +98,9 @@ export default function Billing() {
     loadBills();
   };
 
+  const shownOrders = orders.filter(o => inSection(o));
+  const shownBills = bills.filter(b => inSection(b));
+
   // Hide the GST column when GST is 0% and none of the listed bills carry GST
   const showGst = (restaurant?.gstRate ?? 5) > 0 || bills.some(b => b.gstAmount > 0);
 
@@ -110,10 +126,13 @@ export default function Billing() {
         {tab === 'generate' && (
           <div className="grid-2" style={{ gap: 24, alignItems: 'start' }}>
             <div>
-              <h3 style={{ fontFamily: 'Inter', fontWeight: 700, fontSize: '1rem', marginBottom: 14 }}>Select Order / Parcel</h3>
+              <div className="flex-between" style={{ marginBottom: 14, gap: 12 }}>
+                <h3 style={{ fontFamily: 'Inter', fontWeight: 700, fontSize: '1rem' }}>Select Order / Parcel</h3>
+                <TableSectionSelect withAll value={section} onChange={chooseSection} />
+              </div>
               <BillableOrderList
                 loading={ordersLoading}
-                orders={orders}
+                orders={shownOrders}
                 selectedId={selectedOrder?._id}
                 onSelect={(o) => { setSelectedOrder(o); setLastBill(null); }}
               />
@@ -135,6 +154,10 @@ export default function Billing() {
         )}
 
         {tab === 'history' && (
+          <>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
+            <TableSectionSelect withAll value={section} onChange={chooseSection} />
+          </div>
           <div className="table-wrapper">
             <table>
               <thead>
@@ -153,12 +176,12 @@ export default function Billing() {
                 </tr>
               </thead>
               <tbody>
-                {bills.length === 0 && (
+                {shownBills.length === 0 && (
                   <tr>
                     <td colSpan={showGst ? 11 : 10} className="text-center text-muted" style={{ padding: 40 }}>No bills found</td>
                   </tr>
                 )}
-                {bills.map(b => (
+                {shownBills.map(b => (
                   <tr key={b._id}>
                     <td>
                       <strong>{receiptBillNo(b)}</strong>
@@ -222,6 +245,7 @@ export default function Billing() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

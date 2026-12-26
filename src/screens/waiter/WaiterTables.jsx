@@ -9,7 +9,7 @@ import { ArmchairIcon, XIcon } from 'lucide-react';
 import TableSectionSelect, { useTableSection } from '../../components/shared/TableSectionSelect';
 import MergeTablesModal from '../../components/shared/MergeTablesModal';
 import ShiftTableModal from '../../components/shared/ShiftTableModal';
-import { TABLE_SECTIONS, sectionLabel, tableLabel } from '../../lib/tables';
+import { TABLE_SECTIONS, sectionLabel, tableLabel, typedGuestName } from '../../lib/tables';
 import { readyDishes, useCaptainOrders } from './WaiterLayout';
 
 export default function WaiterTables() {
@@ -26,9 +26,10 @@ export default function WaiterTables() {
   const [showShift, setShowShift] = useState(false);
   const socket = useSocket();
   const { orders } = useCaptainOrders();
+  const orderOf = (tableNumber) => orders.find(x => x.orderType !== 'takeaway' && (x.tableNumber === tableNumber || (x.joinedTables || []).includes(tableNumber)));
   // Dishes waiting at the kitchen for each table, and dishes still cooking
   const kitchenOf = (tableNumber) => {
-    const o = orders.find(x => x.orderType !== 'takeaway' && (x.tableNumber === tableNumber || (x.joinedTables || []).includes(tableNumber)));
+    const o = orderOf(tableNumber);
     if (!o) return { ready: 0, cooking: 0 };
     const mine = (i) => !i.tableNumber || i.tableNumber === tableNumber || o.tableNumber === tableNumber;
     return { ready: readyDishes(o).filter(mine).length, cooking: o.items.filter(i => !i.served && !i.ready && mine(i)).length };
@@ -142,6 +143,7 @@ export default function WaiterTables() {
               const cfg = statusConfig[shownStatus] || statusConfig.reserved;
               const clickable = !t.mergedInto || Boolean(mainOf);
               const kitchen = kitchenOf(t.tableNumber);
+              const guest = shownStatus === 'occupied' ? typedGuestName(orderOf(t.tableNumber)?.customerName) : '';
               return (
                 <button
                   key={t._id}
@@ -154,10 +156,11 @@ export default function WaiterTables() {
                   }}
                   onClick={() => clickable && handleTableClick(t)}
                   disabled={!clickable}
-                  aria-label={`Table ${tableLabel(t.tableNumber)}, ${t.status}`}
+                  aria-label={`Table ${tableLabel(t.tableNumber)}, ${t.status}${guest ? `, ${guest}` : ''}`}
                 >
                   <div className="wt-card-label">TABLE</div>
                   <div className="wt-card-number">{tableLabel(t.tableNumber)}</div>
+                  {guest && <div className="wt-card-name">{guest}</div>}
 
                   <div className="wt-card-status">
                     <span className="wt-card-dot" style={{ background: cfg.dot }} />
