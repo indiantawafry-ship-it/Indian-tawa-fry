@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useMenuCategories } from '../../components/shared/useMenuCategories';
 import CancelDishModal from '../../components/shared/CancelDishModal';
 import { ShoppingCartIcon, XIcon } from 'lucide-react';
+import { canOpenOrder, lockedMessage } from '@/lib/my-order';
 import { tableLabel } from '@/lib/tables';
 import { isExactCode, searchDishes, showCodeHit } from '@/lib/menu-search';
 import Loader, { SkeletonCards } from '../../components/shared/Loader';
@@ -89,7 +90,10 @@ export default function OrderModal({ table, onClose, onSuccess }) {
     if (table.status === 'occupied') {
       axios.get(`/api/orders?active=true`).then(r => {
         const found = r.data.find(o => o.tableNumber === table.tableNumber);
-        if (found) {
+        if (found && !canOpenOrder(found, user)) {
+          toast.error(lockedMessage(found), { id: 'table-locked' });
+          onClose();
+        } else if (found) {
           setExistingOrder(found);
           setCart(cartFromOrder(found));
         }
@@ -207,7 +211,7 @@ export default function OrderModal({ table, onClose, onSuccess }) {
         try {
           const r = await axios.get('/api/orders?active=true');
           const found = r.data.find(o => o.tableNumber === table.tableNumber);
-          if (found) setExistingOrder(found);
+          if (found && canOpenOrder(found, user)) setExistingOrder(found);
         } catch { /* still offline: the request key prevents a duplicate */ }
       } else {
         toast.error(err.response?.data?.message || 'Error placing order');

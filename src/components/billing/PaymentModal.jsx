@@ -3,12 +3,11 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { BanknoteIcon, CreditCardIcon, SmartphoneIcon, XIcon } from 'lucide-react';
+import { BanknoteIcon, SmartphoneIcon, XIcon } from 'lucide-react';
 import { tableLabel } from '@/lib/tables';
 
 const PAYMENT_OPTIONS = [
   { mode: 'cash', label: 'Cash', Icon: BanknoteIcon },
-  { mode: 'card', label: 'Card', Icon: CreditCardIcon },
   { mode: 'upi', label: 'UPI', Icon: SmartphoneIcon },
 ];
 

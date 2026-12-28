@@ -6,6 +6,8 @@ import { orderDoc } from '@/server/mappers';
 import { checkForTable, joinedTablesByMain, priceItems, resolveOrderTable, restoreItemTables } from '@/server/orders';
 import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
 import { toPositiveInt } from '@/server/validate';
+import { lockedStub, openingTable } from '@/server/order-lock';
+import { canOpenOrder } from '@/lib/my-order';
 import { tableLabel } from '@/lib/tables';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -29,10 +31,15 @@ export const GET = route(async (req) => {
   const rows = must(await q.order('created_at', { ascending: false }).order('position', { referencedTable: 'order_items' }).limit(100));
   // Tables merged into each order's table ("T1.2 + T11.1")
   const joined = await joinedTablesByMain(ctx.restaurantId);
-  const orders = rows.map(orderDoc).map(o => ({
+  const all = rows.map(orderDoc).map(o => ({
     ...o,
     joinedTables: (o.tableNumber && joined.get(o.tableNumber)) || [],
   }));
+  const orders = all.filter(o => canOpenOrder(o, ctx.user));
+  // A captain is only told that another captain's table is running
+  const others = sp.get('active') === 'true'
+    ? all.filter(o => o.orderType !== 'takeaway' && !canOpenOrder(o, ctx.user)).map(lockedStub)
+    : [];
 
   // Attach the bill of each billed order (Bill No + how it was paid) for the Orders screen
   const billed = orders.filter(o => o.status === 'completed').map(o => o._id);
@@ -41,12 +48,12 @@ export const GET = route(async (req) => {
         .eq('restaurant_id', ctx.restaurantId).in('order_id', billed)) as any[]
     : [];
   const byOrder = new Map(bills.map(b => [b.order_id, b]));
-  return json(orders.map(o => {
+  return json([...others, ...orders.map(o => {
     const b = byOrder.get(o._id);
     return b
       ? { ...o, bill: { _id: b.id, billNumber: b.bill_number, dailyBillNumber: b.daily_bill_number ?? null, paymentMode: b.payment_mode, totalAmount: Number(b.total_amount) } }
       : o;
-  }));
+  })]);
 });
 
 // Create an order. Only staff (captain / waiter, manager, admin) take orders: guests can
@@ -108,14 +115,17 @@ export const POST = route(async (req) => {
     items,
     ...(requestKey ? { request_key: requestKey } : {}),
   };
-  let result: { order_id: string; created: boolean; duplicate?: boolean };
-  try {
-    result = await rpc('place_order_once', { p });
-  } catch (err) {
-    // database not updated yet (migration 20261123000017): place it the old way
-    if (!(err instanceof Error && /place_order_once|PGRST202|Could not find the function/i.test(err.message))) throw err;
-    result = await rpc('place_order', { p });
-  }
+  const place = async (): Promise<{ order_id: string; created: boolean; duplicate?: boolean }> => {
+    try {
+      return await rpc('place_order_once', { p });
+    } catch (err) {
+      // database not updated yet (migration 20261123000017): place it the old way
+      if (!(err instanceof Error && /place_order_once|PGRST202|Could not find the function/i.test(err.message))) throw err;
+      return await rpc('place_order', { p });
+    }
+  };
+  // The table belongs to the captain whose order opens it
+  const result = table ? await openingTable(ctx, table.id, place) : await place();
   if (result.duplicate) {
     return json((await getOrder(result.order_id, restaurantId))!, 200);
   }

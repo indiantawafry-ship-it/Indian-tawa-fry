@@ -3,8 +3,10 @@ import { db, must, rpc } from '@/server/db';
 import { getOrder } from '@/server/data';
 import { ApiError, isUuid, json, readBody, route } from '@/server/http';
 import { resolveOrderTable } from '@/server/orders';
+import { openingTable } from '@/server/order-lock';
 import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
 import { priceFromMenu, type OfflineItem } from '@/lib/offline-prices';
+import { canOpenOrder } from '@/lib/my-order';
 import { tableLabel } from '@/lib/tables';
 
 // "Send to POS" from a captain's Offline Orders (phone), once the internet is back, for a table
@@ -52,8 +54,8 @@ export const POST = route(async (req) => {
   let separate = false;
   let reason = '';
   if (linkedId) {
-    const linked = must(await db().from('orders').select('id, status, table_id, table_number, order_number, order_type')
-      .eq('id', linkedId).eq('restaurant_id', ctx.restaurantId).maybeSingle()) as { id: string; status: string; table_id: string | null; table_number: number | null; order_number: number; order_type: string } | null;
+    const linked = must(await db().from('orders').select('id, status, table_id, table_number, order_number, order_type, waiter_id')
+      .eq('id', linkedId).eq('restaurant_id', ctx.restaurantId).maybeSingle()) as { id: string; status: string; table_id: string | null; table_number: number | null; order_number: number; order_type: string; waiter_id: string | null } | null;
     if (linked && linked.status === 'completed' && body.force !== true) {
       // Billed already: most likely the manager's offline bill had these dishes too. Never add
       // them again on our own; the captain decides (force: true = they were NOT on that bill)
@@ -61,7 +63,11 @@ export const POST = route(async (req) => {
       const which = bill ? `Bill ${bill.daily_bill_number ?? bill.bill_number}${bill.offline_ref ? ` (${bill.offline_ref}, made offline)` : ''}` : 'a bill';
       throw new ApiError(409, `Order #${linked.order_number} of this table was already billed: ${which}. If these dishes were on that bill, tap Billed. Only if they were NOT, send them as a separate order.`, 'LINKED_BILLED');
     }
-    if (linked && !['completed', 'cancelled'].includes(linked.status) && linked.table_id) {
+    if (linked && !['completed', 'cancelled'].includes(linked.status) && !canOpenOrder({ waiterId: linked.waiter_id }, ctx.user)) {
+      // Never added to another captain's order; the food was served, so it still has to be billed
+      separate = true;
+      reason = `order #${linked.order_number} is with another captain`;
+    } else if (linked && !['completed', 'cancelled'].includes(linked.status) && linked.table_id) {
       table = must(await db().from('restaurant_tables').select('id, table_number, current_order_id, status').eq('id', linked.table_id).maybeSingle());
       if (!table || table.current_order_id !== linked.id) { table = null; separate = true; reason = `order #${linked.order_number} is no longer on its table`; }
     } else {
@@ -80,7 +86,7 @@ export const POST = route(async (req) => {
   }
 
   const label = place || (body.tableNumber ? `${tableLabel(Number(body.tableNumber))}` : 'Parcel');
-  const result = await rpc('place_order_once', {
+  const send = () => rpc('place_order_once', {
     p: {
       restaurant_id: ctx.restaurantId,
       is_takeaway: !table,
@@ -99,7 +105,8 @@ export const POST = route(async (req) => {
       items,
       request_key: `offline-ord-${clientId}`.slice(0, 80),
     },
-  }) as { order_id: string; created: boolean; duplicate?: boolean };
+  }) as Promise<{ order_id: string; created: boolean; duplicate?: boolean }>;
+  const result = table ? await openingTable(ctx, table.id, send) : await send();
 
   let order = (await getOrder(result.order_id, ctx.restaurantId))!;
   if (result.duplicate) return json({ order, duplicate: true, separate: order.orderType === 'takeaway' && Boolean(body.tableNumber) });

@@ -5,7 +5,7 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
-import { isMyOrder } from '@/lib/my-order';
+import { canOpenOrder, isMyOrder } from '@/lib/my-order';
 import { BellRingIcon, CheckIcon, ClipboardListIcon, XIcon } from 'lucide-react';
 import { tableLabel } from '@/lib/tables';
 
@@ -25,11 +25,13 @@ const placeOf = (o) => (o.orderType === 'takeaway'
   : `${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + ')}`);
 
 export default function WaiterOrders() {
-  const [orders, setOrders]     = useState([]);
+  const [allOrders, setOrders]  = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading]   = useState(true);
   const socket = useSocket();
   const { user } = useAuth();
+  // A captain sees only their own orders; admin / manager in Captain View see all
+  const orders = allOrders.filter(o => canOpenOrder(o, user));
 
   const load = async () => {
     try {
@@ -84,7 +86,7 @@ export default function WaiterOrders() {
   };
 
   // Ready to Serve: dishes of this captain's own orders that the kitchen finished and that
-  // haven't gone to the table yet (the My Orders list itself shows every open order)
+  // haven't gone to the table yet
   const readyOf = (o) => o.items.filter(i => i.ready && !i.served);
   const readyOrders = orders.filter(o => isMyOrder(o, user) && readyOf(o).length > 0);
   const readyDishCount = readyOrders.reduce((n, o) => n + readyOf(o).reduce((m, i) => m + i.quantity, 0), 0);

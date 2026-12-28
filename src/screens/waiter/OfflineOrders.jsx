@@ -6,6 +6,7 @@ import {
   ArrowLeftIcon, CheckIcon, ClipboardListIcon, CloudIcon, CloudOffIcon, LayoutGridIcon, MegaphoneIcon, MinusIcon, PlusIcon,
   SearchIcon, SendIcon, Trash2Icon,
 } from 'lucide-react';
+import { lockedMessage } from '@/lib/my-order';
 import { tableLabel, TABLE_SECTIONS } from '@/lib/tables';
 import { useServerOnline } from '@/lib/use-online';
 import TableSectionSelect, { useTableSection } from '@/components/shared/TableSectionSelect';
@@ -134,10 +135,12 @@ export default function OfflineOrders() {
         closedOnline: closedSince(loc),
         key: `t-${t.tableNumber}`, kind: 'table', tableNumber: t.tableNumber, section: t.section || 'dastarkhan',
         place: `${tableLabel(t.tableNumber)}`, live: isJoined ? null : lo || null, joinedTo: isJoined ? lo.tableNumber : null, local: loc || null,
+        // Runs with another captain (as of the copy saved on this phone)
+        ...(lo?.locked ? { live: null, joinedTo: null, lock: lo } : {}),
       });
     });
     // Parcels (and any live order whose table this phone doesn't know)
-    liveOrders.filter(o => !usedLive.has(o._id) && !(o.orderType !== 'takeaway' && tables.some(t => t.tableNumber === o.tableNumber))).forEach(o => {
+    liveOrders.filter(o => !o.locked && !usedLive.has(o._id) && !(o.orderType !== 'takeaway' && tables.some(t => t.tableNumber === o.tableNumber))).forEach(o => {
       const loc = openLocal.find(x => x.linkedOrderId === o._id);
       if (loc) usedLocal.add(loc.id);
       const place = o.orderType === 'takeaway' ? `Parcel ${o.takeawayToken || `#${o.orderNumber}`}` : `${tableLabel(o.tableNumber)}`;
@@ -173,6 +176,7 @@ export default function OfflineOrders() {
   const goHome = () => { setView('home'); setCurrentKey(null); };
   const startTaking = () => { setCart([]); setNote(''); setSearch(''); setCategory(''); setView('take'); };
   const openEntry = (e) => {
+    if (e.lock && !e.local) { toast.error(lockedMessage(e.lock, e.tableNumber), { id: 'table-locked' }); return; }
     if (e.joinedTo) { // a joined table: work on its main table
       const main = entries.find(x => x.tableNumber === e.joinedTo && x.kind === 'table');
       if (main) e = main;
@@ -260,7 +264,7 @@ export default function OfflineOrders() {
 
   const tableEntries = entries.filter(e => e.kind === 'table' && e.section === section);
   const counts = Object.fromEntries(TABLE_SECTIONS.map(x => [x.value, entries.filter(e => e.kind === 'table' && e.section === x.value).length]));
-  const busyHere = tableEntries.filter(e => e.live || e.local || e.joinedTo).length;
+  const busyHere = tableEntries.filter(e => e.live || e.local || e.joinedTo || e.lock).length;
   const copyTime = live.at ? timeOf(live.at) : null;
 
   const statusBar = (
@@ -477,8 +481,9 @@ export default function OfflineOrders() {
           ) : (
             <div className="wt-grid">
               {tableEntries.map(e => {
-                const busy = Boolean(e.live || e.local);
-                const lines = busy ? combinedLines(e) : [];
+                const mine = Boolean(e.live || e.local);
+                const busy = mine || Boolean(e.lock);
+                const lines = mine ? combinedLines(e) : [];
                 return (
                   <button key={e.key} type="button" className="wt-card"
                     style={{ background: busy ? '#fff3ee' : e.joinedTo ? '#fffff0' : '#f0fff4', borderColor: busy ? '#F6AD55' : e.joinedTo ? '#FBD38D' : '#68d391' }}
@@ -489,15 +494,15 @@ export default function OfflineOrders() {
                       <span className="wt-card-dot" style={{ background: busy ? '#FF6B35' : '#38a169' }} />
                       <span style={{ color: busy ? '#c05621' : '#276749', fontWeight: 700, fontSize: 12 }}>{busy ? 'Occupied' : e.joinedTo ? `Joined ${tableLabel(e.joinedTo)}` : 'Free'}</span>
                     </div>
-                    {busy && <div className="wt-card-guests">{qtyOf(lines)} items · ₹{money(amountOf(lines))}</div>}
-                    {busy && (
+                    {mine && <div className="wt-card-guests">{qtyOf(lines)} items · ₹{money(amountOf(lines))}</div>}
+                    {mine && (
                       <div className="oo-badges">
                         {e.live && <span className="oo-badge online">Online</span>}
                         {e.local && <span className="oo-badge offline">Offline +{qtyOf(offlineItems(e.local))}</span>}
                         {e.closedOnline && <span className="oo-badge closed">Billed online?</span>}
                       </div>
                     )}
-                    <div className="wt-card-cta" style={{ color: busy ? '#c05621' : '#276749' }}>{busy ? 'View / add' : 'Tap to order'}</div>
+                    {(mine || !busy) && <div className="wt-card-cta" style={{ color: busy ? '#c05621' : '#276749' }}>{busy ? 'View / add' : 'Tap to order'}</div>}
                   </button>
                 );
               })}

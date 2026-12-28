@@ -7,11 +7,13 @@ import { checkForTable, mergeOrderItems, restoreItemTables } from '@/server/orde
 import { cancellationMessages, recordCancellations } from '@/server/cancellations';
 import { broadcast, orderMessages } from '@/server/realtime';
 import { toPositiveInt } from '@/server/validate';
+import { assertCanOpen } from '@/server/order-lock';
 
 export const GET = route(async (_req, { id }) => {
   const ctx = await requireStaff();
   const order = await getOrder(id, ctx.restaurantId);
   if (!order) throw new ApiError(404, 'Order not found');
+  assertCanOpen(ctx, order);
   return json(order);
 });
 
@@ -23,6 +25,7 @@ export const PUT = route(async (req, { id }) => {
   const row = await getOrderRow(id, ctx.restaurantId);
   if (!row || ['completed', 'cancelled'].includes(row.status)) throw new ApiError(404, 'Order not found or already closed');
   const order = orderDoc(row);
+  assertCanOpen(ctx, order);
 
   let removed: Awaited<ReturnType<typeof mergeOrderItems>>['removed'] = [];
   const p: Record<string, unknown> = {

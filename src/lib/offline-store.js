@@ -71,7 +71,7 @@ export async function saveLiveOrders() {
       .map(o => ({
         _id: o._id, orderNumber: o.orderNumber, orderType: o.orderType, tableNumber: o.tableNumber,
         joinedTables: o.joinedTables || [], takeawayToken: o.takeawayToken || '', customerName: o.customerName || '',
-        waiterName: o.waiterName || '', status: o.status, totalAmount: o.totalAmount, createdAt: o.createdAt,
+        waiterName: o.waiterName || '', locked: Boolean(o.locked), status: o.status, totalAmount: o.totalAmount, createdAt: o.createdAt,
         items: (o.items || []).map(i => ({
           _id: i._id, menuItemId: i.menuItemId, name: i.name, price: Number(i.price), quantity: i.quantity,
           served: Boolean(i.served), ready: Boolean(i.ready), started: i.started ?? null, batchNumber: i.batchNumber, tableNumber: i.tableNumber ?? null,

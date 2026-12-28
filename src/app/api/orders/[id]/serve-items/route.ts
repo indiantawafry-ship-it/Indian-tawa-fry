@@ -3,6 +3,7 @@ import { db, must, rpc } from '@/server/db';
 import { getOrder } from '@/server/data';
 import { ApiError, isUuid, json, readBody, route } from '@/server/http';
 import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
+import { assertCanOpen } from '@/server/order-lock';
 
 // Captain: mark single dishes as served (the ones the kitchen made ready), so food goes out
 // as it comes. When every dish of the order is served, the order itself becomes Served.
@@ -16,6 +17,7 @@ export const POST = route(async (req, { id }) => {
 
   const order = await getOrder(id, ctx.restaurantId);
   if (!order || ['completed', 'cancelled'].includes(order.status)) throw new ApiError(404, 'Order not found or already closed');
+  assertCanOpen(ctx, order);
 
   const changed = must(await db().from('order_items')
     .update({ served: true, served_at: new Date().toISOString() })

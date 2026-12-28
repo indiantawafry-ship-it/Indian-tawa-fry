@@ -4,6 +4,7 @@ import { getOrder } from '@/server/data';
 import { ApiError, json, readBody, route } from '@/server/http';
 import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
 import { toPositiveInt } from '@/server/validate';
+import { assertTablesOpen } from '@/server/order-lock';
 import { tableLabel } from '@/lib/tables';
 
 const MERGE_ERRORS: Record<string, string> = {
@@ -32,6 +33,7 @@ export const POST = route(async (req) => {
   if (body.unmerge !== undefined) {
     const table = toPositiveInt(body.unmerge, { min: 1, max: 9999 });
     if (!table) throw new ApiError(400, 'Choose the table to separate.');
+    await assertTablesOpen(ctx, [table]);
     try {
       await rpc('unmerge_table', { p: { restaurant_id: ctx.restaurantId, table } });
     } catch (err) {
@@ -48,6 +50,8 @@ export const POST = route(async (req) => {
   if (!mainTable) throw new ApiError(400, 'Choose the main table.');
   if (!tables.length) throw new ApiError(400, MERGE_ERRORS.NO_TABLES);
   if (tables.length > 10) throw new ApiError(400, 'Join at most 10 tables at once.');
+
+  await assertTablesOpen(ctx, [mainTable, ...tables]);
 
   // Dishes of the other tables' running orders: remember which table they were for
   const { data: extraRows } = await db().from('restaurant_tables').select('table_number, current_order_id')

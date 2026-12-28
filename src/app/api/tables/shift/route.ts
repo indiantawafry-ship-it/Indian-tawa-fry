@@ -4,6 +4,7 @@ import { getOrder } from '@/server/data';
 import { ApiError, json, readBody, route } from '@/server/http';
 import { broadcast, staffMessage } from '@/server/realtime';
 import { toPositiveInt } from '@/server/validate';
+import { assertTablesOpen } from '@/server/order-lock';
 import { tableLabel } from '@/lib/tables';
 
 const SHIFT_ERRORS: Record<string, [number, string]> = {
@@ -24,6 +25,8 @@ export const POST = route(async (req) => {
   const from = toPositiveInt(body.from, { min: 1, max: 9999 });
   const to = toPositiveInt(body.to, { min: 1, max: 9999 });
   if (!from || !to) throw new ApiError(400, 'Choose both tables.');
+
+  await assertTablesOpen(ctx, [from, to]);
 
   let result: { order_id: string };
   try {

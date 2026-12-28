@@ -9,6 +9,8 @@ import { ArmchairIcon, XIcon } from 'lucide-react';
 import TableSectionSelect, { useTableSection } from '../../components/shared/TableSectionSelect';
 import MergeTablesModal from '../../components/shared/MergeTablesModal';
 import ShiftTableModal from '../../components/shared/ShiftTableModal';
+import { useAuth } from '../../context/AuthContext';
+import { canOpenOrder, lockedMessage } from '@/lib/my-order';
 import { TABLE_SECTIONS, sectionLabel, tableLabel, typedGuestName } from '../../lib/tables';
 import { readyDishes, useCaptainOrders } from './WaiterLayout';
 
@@ -27,6 +29,12 @@ export default function WaiterTables() {
   const socket = useSocket();
   const { orders } = useCaptainOrders();
   const orderOf = (tableNumber) => orders.find(x => x.orderType !== 'takeaway' && (x.tableNumber === tableNumber || (x.joinedTables || []).includes(tableNumber)));
+  // The order of a table that runs with another captain: this captain only sees that it is running
+  const { user } = useAuth();
+  const lockOf = (tableNumber) => {
+    const o = orderOf(tableNumber);
+    return o && !canOpenOrder(o, user) ? o : null;
+  };
   // Dishes waiting at the kitchen for each table, and dishes still cooking
   const kitchenOf = (tableNumber) => {
     const o = orderOf(tableNumber);
@@ -60,6 +68,8 @@ export default function WaiterTables() {
   const joinedOf = (mainNo) => tables.filter(x => x.mergedInto === mainNo).map(x => x.tableNumber);
 
   const handleTableClick = (clicked) => {
+    const lock = lockOf(clicked.tableNumber);
+    if (lock) { toast.error(lockedMessage(lock, clicked.tableNumber), { id: 'table-locked' }); return; }
     // A merged table orders on the main table's shared order (one bill); its dishes are
     // marked for this table so the kitchen knows where to serve them.
     const main = clicked.mergedInto ? tables.find(x => x.tableNumber === clicked.mergedInto) : clicked;
@@ -142,8 +152,9 @@ export default function WaiterTables() {
               const shownStatus = mainOf ? (mainOf.status === 'occupied' ? 'occupied' : 'reserved') : t.status;
               const cfg = statusConfig[shownStatus] || statusConfig.reserved;
               const clickable = !t.mergedInto || Boolean(mainOf);
-              const kitchen = kitchenOf(t.tableNumber);
-              const guest = shownStatus === 'occupied' ? typedGuestName(orderOf(t.tableNumber)?.customerName) : '';
+              const locked = Boolean(lockOf(t.tableNumber));
+              const kitchen = locked ? { ready: 0, cooking: 0 } : kitchenOf(t.tableNumber);
+              const guest = shownStatus === 'occupied' && !locked ? typedGuestName(orderOf(t.tableNumber)?.customerName) : '';
               return (
                 <button
                   key={t._id}
@@ -171,7 +182,7 @@ export default function WaiterTables() {
                     {t.capacity} seats
                   </div>
 
-                  {t.status === 'occupied' && t.customerCount > 0 && (
+                  {t.status === 'occupied' && !locked && t.customerCount > 0 && (
                     <div className="wt-card-guests">{t.customerCount} guests</div>
                   )}
 
@@ -192,11 +203,11 @@ export default function WaiterTables() {
                     <div className="wt-card-cooking">{kitchen.cooking} cooking</div>
                   )}
 
-                  {t.billRequested && (
+                  {t.billRequested && !locked && (
                     <div className="wt-card-guests" style={{ background: '#FEEBC8', color: '#9C4221', fontWeight: 800 }}>Bill requested</div>
                   )}
 
-                  {cfg.cta && clickable && (
+                  {cfg.cta && clickable && !locked && (
                     <div className="wt-card-cta" style={{ color: cfg.color }}>
                       {cfg.cta}
                     </div>
@@ -254,10 +265,10 @@ export default function WaiterTables() {
       )}
 
       {showMerge && (
-        <MergeTablesModal tables={tables} onClose={() => setShowMerge(false)} onDone={() => { setShowMerge(false); load(); }} />
+        <MergeTablesModal tables={tables.filter(t => !lockOf(t.tableNumber))} onClose={() => setShowMerge(false)} onDone={() => { setShowMerge(false); load(); }} />
       )}
       {showShift && (
-        <ShiftTableModal tables={tables} onClose={() => setShowShift(false)} onDone={() => { setShowShift(false); load(); }} />
+        <ShiftTableModal tables={tables.filter(t => !lockOf(t.tableNumber))} onClose={() => setShowShift(false)} onDone={() => { setShowShift(false); load(); }} />
       )}
 
       {/* ── Order modal ── */}

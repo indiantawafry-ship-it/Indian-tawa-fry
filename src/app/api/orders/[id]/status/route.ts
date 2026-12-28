@@ -4,6 +4,7 @@ import { getOrder } from '@/server/data';
 import { ApiError, isUuid, json, readBody, route } from '@/server/http';
 import { MANUAL_STATUSES } from '@/server/orders';
 import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
+import { assertCanOpen } from '@/server/order-lock';
 
 // Update order status (kitchen / waiter / manager / admin): preparing, ready, served...
 // Billing is the only way to complete an order, and cancelling goes through
@@ -18,6 +19,9 @@ export const PUT = route(async (req, { id }) => {
     throw new ApiError(400, status === 'completed' ? 'Generate the bill to complete an order' : 'Invalid status');
   }
   if (!isUuid(id)) throw new ApiError(404, 'Order not found or already closed');
+
+  const current = await getOrder(id, ctx.restaurantId);
+  if (current) assertCanOpen(ctx, current);
 
   let result: { table_freed: boolean };
   try {

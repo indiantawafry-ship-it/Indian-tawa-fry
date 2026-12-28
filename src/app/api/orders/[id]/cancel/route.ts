@@ -6,6 +6,7 @@ import { ApiError, isUuid, json, readBody, route } from '@/server/http';
 import { orderDoc } from '@/server/mappers';
 import { cancelOrderItems, restoreItemTables } from '@/server/orders';
 import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
+import { assertCanOpen } from '@/server/order-lock';
 
 // Captain, manager or admin: cancel dishes the guest no longer wants, or the whole order.
 //   body: { items: [{ name, quantity }], reason }  or  { wholeOrder: true, reason }
@@ -22,6 +23,7 @@ export const POST = route(async (req, { id }) => {
   const row = await getOrderRow(id, ctx.restaurantId);
   if (!row || ['completed', 'cancelled'].includes(row.status)) throw new ApiError(404, 'Order not found or already closed');
   const order = orderDoc(row);
+  assertCanOpen(ctx, order);
 
   const wholeOrder = body.wholeOrder === true;
   const requested = wholeOrder
@@ -64,6 +66,8 @@ export const POST = route(async (req, { id }) => {
 export const GET = route(async (_req, { id }) => {
   const ctx = await requireStaffNotKitchen();
   if (!isUuid(id)) throw new ApiError(404, 'Order not found');
+  const order = await getOrder(id, ctx.restaurantId);
+  if (order) assertCanOpen(ctx, order);
   const rows = must(await db().from('order_cancellations')
     .select('item_name, quantity, price, was_served, whole_order, reason, cancelled_by_name, created_at')
     .eq('restaurant_id', ctx.restaurantId).eq('order_id', id).order('created_at'));
