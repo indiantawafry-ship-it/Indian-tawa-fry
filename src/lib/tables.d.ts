@@ -8,3 +8,4 @@ export function typedGuestName(name: string | null | undefined): string;
 export function parseTableNumber(input: unknown): number | null;
 export function tableOfBill(bill: { tableNumber?: number | null; customerName?: string | null }): number | null;
 export function sectionOfBill(bill: { tableNumber?: number | null; customerName?: string | null }, sections?: Record<number, string>): string | null;
+export function billRequestText(order: { tableNumber?: number | null; joinedTables?: number[]; customerName?: string | null }, sender?: string): string;

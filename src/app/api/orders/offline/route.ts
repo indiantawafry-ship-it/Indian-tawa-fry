@@ -4,6 +4,7 @@ import { getOrder } from '@/server/data';
 import { ApiError, isUuid, json, readBody, route } from '@/server/http';
 import { resolveOrderTable } from '@/server/orders';
 import { openingTable } from '@/server/order-lock';
+import { clearBillRequest } from '@/server/bill-request';
 import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
 import { priceFromMenu, type OfflineItem } from '@/lib/offline-prices';
 import { canOpenOrder } from '@/lib/my-order';
@@ -110,6 +111,8 @@ export const POST = route(async (req) => {
 
   let order = (await getOrder(result.order_id, ctx.restaurantId))!;
   if (result.duplicate) return json({ order, duplicate: true, separate: order.orderType === 'takeaway' && Boolean(body.tableNumber) });
+
+  if (!result.created) await clearBillRequest(order._id);
 
   // The dishes just added were already served during the outage
   const batch = result.created ? null : order.batchCount || 1;

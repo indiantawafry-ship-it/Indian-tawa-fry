@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from '@/lib/router';
 import { isMyOrder } from '@/lib/my-order';
 import DishReadyAlert from '../../components/shared/DishReadyAlert';
+import BillRequestAlert from '../../components/shared/BillRequestAlert';
 import OfflineSupport from '../../components/shared/OfflineSupport';
 
 // Captain phone: the live orders every captain screen needs (ready badges, Serve list),
@@ -128,6 +129,7 @@ export default function WaiterLayout({ children }) {
   return (
     <SocketProvider role="waiter">
       <DishReadyAlert />
+      <BillRequestAlert />
       <CaptainOrdersProvider>
         <CaptainShell>{children}</CaptainShell>
       </CaptainOrdersProvider>

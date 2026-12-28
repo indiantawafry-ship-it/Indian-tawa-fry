@@ -203,7 +203,7 @@ export default function WaiterTables() {
                     <div className="wt-card-cooking">{kitchen.cooking} cooking</div>
                   )}
 
-                  {t.billRequested && !locked && (
+                  {(t.billRequested || mainOf?.billRequested) && !locked && (
                     <div className="wt-card-guests" style={{ background: '#FEEBC8', color: '#9C4221', fontWeight: 800 }}>Bill requested</div>
                   )}
 

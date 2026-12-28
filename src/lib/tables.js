@@ -38,6 +38,13 @@ export function tableLabel(n) {
 // "Table LT.1 Guest": that is not a name, so '' is returned.
 export const typedGuestName = (name) => (/^Table \S+ Guest$/.test(name || '') ? '' : String(name || '').trim());
 
+// What the manager / admin reads when a captain taps "Send for Bill"
+export const billRequestText = (order, sender) => [
+  [order.tableNumber, ...(order.joinedTables || [])].map(tableLabel).join(' + '),
+  typedGuestName(order.customerName),
+  sender,
+].filter(Boolean).join(' · ') + ': please print the bill';
+
 // "LT.1", "LT1" or "1.1" -> 101, "UP.3" -> 203, "11.2" -> 1102, "7" -> 7. Anything else (or a plain number of 100+,
 // which would clash with a "block.table" number) -> null.
 export function parseTableNumber(input) {

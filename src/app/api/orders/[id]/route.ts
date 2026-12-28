@@ -5,9 +5,10 @@ import { ApiError, json, readBody, route } from '@/server/http';
 import { orderDoc } from '@/server/mappers';
 import { checkForTable, mergeOrderItems, restoreItemTables } from '@/server/orders';
 import { cancellationMessages, recordCancellations } from '@/server/cancellations';
-import { broadcast, orderMessages } from '@/server/realtime';
+import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
 import { toPositiveInt } from '@/server/validate';
 import { assertCanOpen } from '@/server/order-lock';
+import { clearBillRequest } from '@/server/bill-request';
 
 export const GET = route(async (_req, { id }) => {
   const ctx = await requireStaff();
@@ -78,9 +79,10 @@ export const PUT = route(async (req, { id }) => {
   if (startedIds.length) {
     await db().from('order_items').update({ started: true }).eq('order_id', order._id).in('id', startedIds);
   }
+  const requestCleared = p.batch_count ? await clearBillRequest(order._id) : false;
   const updated = (await getOrder(order._id, ctx.restaurantId))!;
   // Dishes taken off while editing are cancellations too: record them and tell the kitchen
   await recordCancellations(ctx, order, removed, 'Removed while editing the order', false);
-  await broadcast([...orderMessages('order-updated', updated), ...(removed.length ? cancellationMessages(updated, removed, false, ctx.user.name) : [])]);
+  await broadcast([...orderMessages('order-updated', updated), ...(removed.length ? cancellationMessages(updated, removed, false, ctx.user.name) : []), ...(requestCleared ? [staffMessage(ctx.restaurantId, 'table-updated')] : [])]);
   return json(updated);
 }, 400);

@@ -78,6 +78,7 @@ export default function OrderModal({ table, onClose, onSuccess }) {
   const [menuLoading, setMenuLoading] = useState(true);
   const [orderLoading, setOrderLoading] = useState(table.status === 'occupied');
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [askBill, setAskBill] = useState(false); // "Send for Bill" pop-up
   const [cancelTarget, setCancelTarget] = useState(null); // { dish } | { wholeOrder: true }
   // Categories from Admin → Menu, in menu order
   const { categoryTabs, categoryColor, sortByMenu } = useMenuCategories(menuItems);
@@ -159,6 +160,28 @@ export default function OrderModal({ table, onClose, onSuccess }) {
       const updated = prev.map(c => c.name === name ? { ...c, quantity: c.quantity + delta } : c);
       return updated.filter(c => c.quantity > 0);
     });
+  };
+
+  // Guests are done: ask the manager / admin to print the bill. The table stays occupied until then.
+  const openAskBill = () => {
+    if (cart.some(c => c.quantity > sentQty(c.name))) { toast.error('Tap Update Order first: some dishes are not sent to the kitchen yet.'); return; }
+    setAskBill(true);
+  };
+  const sendForBill = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    setLoading(true);
+    try {
+      await axios.post(`/api/orders/${existingOrder._id}/request-bill`);
+      toast.success(`Table ${tableLabel(table.tableNumber)} sent for bill`);
+      onSuccess();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'No connection. Tell the manager to print the bill.');
+      setAskBill(false);
+    } finally {
+      sending.current = false;
+      setLoading(false);
+    }
   };
 
   // The same function on every draw (so dish cards don't redraw), always using the current cart
@@ -395,6 +418,12 @@ export default function OrderModal({ table, onClose, onSuccess }) {
             <button className="btn btn-primary w-full btn-lg" onClick={handleSubmit} disabled={loading || orderLoading || cart.length === 0}>
               {loading ? 'Sending...' : existingOrder ? 'Update Order' : 'Send to Kitchen'}
             </button>
+            {existingOrder && existingOrder.orderType !== 'takeaway' && (
+              <button type="button" className="btn btn-ghost w-full" style={{ marginTop: 8, color: '#9C4221', borderColor: '#DD6B20', fontWeight: 700 }}
+                onClick={openAskBill} disabled={loading || existingOrder.billRequested}>
+                {existingOrder.billRequested ? 'Bill requested' : 'Send for Bill'}
+              </button>
+            )}
             {existingOrder && canCancelAll && (
               <button className="btn btn-ghost w-full" style={{ marginTop: 8, color: '#E53E3E' }} onClick={() => setCancelTarget({ wholeOrder: true })}>
                 Cancel whole order
@@ -407,6 +436,21 @@ export default function OrderModal({ table, onClose, onSuccess }) {
       {cancelTarget && existingOrder && (
         <CancelDishModal order={existingOrder} dish={cancelTarget.dish} wholeOrder={Boolean(cancelTarget.wholeOrder)}
           onClose={() => setCancelTarget(null)} onDone={afterCancel} />
+      )}
+
+      {askBill && (
+        <div className="modal-overlay" style={{ zIndex: 1200 }} onClick={() => !loading && setAskBill(false)}>
+          <div className="modal" role="dialog" aria-label="Send for Bill" style={{ maxWidth: 380 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header"><h3>Send for Bill</h3></div>
+            <div className="modal-body">
+              <p>Are you sure you want to bill table <strong>{[table.tableNumber, ...(table.joined || [])].map(tableLabel).join(' + ')}</strong>?</p>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-ghost" onClick={() => setAskBill(false)} disabled={loading}>No</button>
+              <button className="btn btn-primary" onClick={sendForBill} disabled={loading}>{loading ? 'Sending...' : 'Yes'}</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Note modal */}

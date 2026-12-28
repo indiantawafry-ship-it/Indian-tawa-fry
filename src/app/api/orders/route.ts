@@ -7,6 +7,7 @@ import { checkForTable, joinedTablesByMain, priceItems, resolveOrderTable, resto
 import { broadcast, orderMessages, staffMessage } from '@/server/realtime';
 import { toPositiveInt } from '@/server/validate';
 import { lockedStub, openingTable } from '@/server/order-lock';
+import { clearBillRequest } from '@/server/bill-request';
 import { canOpenOrder } from '@/lib/my-order';
 import { tableLabel } from '@/lib/tables';
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -137,6 +138,7 @@ export const POST = route(async (req) => {
   }
 
   if (!result.created) {
+    if (await clearBillRequest(order._id)) order = (await getOrder(result.order_id, restaurantId))!;
     // More dishes for a running order (even one already served): it goes back to the kitchen as a
     // New ticket, so the chef taps Start Cooking for the added dishes like for any new order.
     if (order.status !== 'pending') {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTableNumber, sectionOfBill, sectionOfTable, tableLabel, typedGuestName } from '@/lib/tables';
+import { billRequestText, parseTableNumber, sectionOfBill, sectionOfTable, tableLabel, typedGuestName } from '@/lib/tables';
 
 describe('table names', () => {
   it('LT = Lower, UP = Upper, DT = Dastarkhan; others keep the old style', () => {
@@ -21,5 +21,12 @@ describe('table names', () => {
   });
   it('knows the section of a named table', () => {
     expect([101, 201, 301, 401, 7].map(n => sectionOfTable(n))).toEqual(['lower', 'upper', 'dastarkhan', null, null]);
+  });
+});
+
+describe('Send for Bill message', () => {
+  it('names the table, the guest and the captain', () => {
+    expect(billRequestText({ tableNumber: 301, customerName: 'Rahul' }, 'Captain Arsil')).toBe('DT.1 · Rahul · Captain Arsil: please print the bill');
+    expect(billRequestText({ tableNumber: 301, joinedTables: [302], customerName: 'Table DT.1 Guest' }, '')).toBe('DT.1 + DT.2: please print the bill');
   });
 });
