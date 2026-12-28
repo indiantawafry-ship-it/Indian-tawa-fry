@@ -1,6 +1,7 @@
 // Database rows → the JSON shapes the original Express API returned (Mongoose documents),
 // so every screen keeps reading `_id`, `orderNumber`, `items[]`, `createdAt`… unchanged.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { paymentOf } from '@/lib/payments';
 import { cleanDayStartHour, DEFAULT_DAY_START_HOUR } from '@/lib/business-day';
 
 type Row = Record<string, any>;
@@ -205,7 +206,8 @@ export function billDoc(b: Row) {
     gstRate: num(b.gst_rate),
     gstAmount: num(b.gst_amount),
     totalAmount: num(b.total_amount),
-    paymentMode: b.payment_mode,
+    // 'both' = part cash, part UPI, with the ₹ of each
+    ...paymentOf(b.total_amount, b.payment_mode, b.split_upi),
     paymentStatus: b.payment_status,
     customerCount: b.customer_count,
     billedBy: b.billed_by,

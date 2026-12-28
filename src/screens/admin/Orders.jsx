@@ -8,6 +8,7 @@ import { useNavigate } from '@/lib/router';
 import CancelDishModal from '../../components/shared/CancelDishModal';
 import PaymentModal from '../../components/billing/PaymentModal';
 import { XIcon } from 'lucide-react';
+import { paymentText } from '@/lib/payments';
 import { tableLabel } from '@/lib/tables';
 import { useSocket } from '../../context/SocketContext';
 import Loader from '../../components/shared/Loader';
@@ -201,7 +202,7 @@ export default function Orders() {
                           title="Change how the customer paid"
                           style={{ border: '1.5px solid currentColor', cursor: 'pointer', fontWeight: 700, textTransform: 'uppercase', padding: '5px 10px' }}
                         >
-                          {o.bill.paymentMode}
+                          {o.bill.paymentMode === 'both' ? paymentText(o.bill) : o.bill.paymentMode}
                         </button>
                       )}
                       {!['completed', 'cancelled'].includes(o.status) && (

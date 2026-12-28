@@ -6,6 +6,7 @@ import { BanknoteIcon, ClipboardListIcon, CreditCardIcon, IndianRupeeIcon, Smart
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { businessInstant } from '@/lib/business-day';
+import { paidBy, paymentText } from '@/lib/payments';
 import { tableLabel } from '@/lib/tables';
 import Loader from '../../components/shared/Loader';
 import TableSectionSelect from '../../components/shared/TableSectionSelect';
@@ -77,7 +78,7 @@ export default function TodayReport() {
             </div>
             <div className="stat-grid">
               {PAID_BY.map(({ mode, label, color, Icon }) => {
-                const paid = sum(bills.filter(b => b.paymentMode === mode));
+                const paid = paidBy(bills, mode);
                 return <Stat key={mode} icon={<Icon size={22} />} color={color} value={money(paid.amount)} label={`${label} · ${billCount(paid.bills)}`} />;
               })}
             </div>
@@ -101,7 +102,7 @@ export default function TodayReport() {
                       <td>{b.tables.length ? b.tables.map(tableLabel).join(' + ') : `Parcel ${b.parcel}`.trim()}</td>
                       <td>{b.customer || <span className="text-muted">-</span>}</td>
                       <td><strong style={{ color: '#FF6B35' }}>{money(b.amount)}</strong></td>
-                      <td>{PAID_BY.find(p => p.mode === b.paymentMode)?.label || b.paymentMode}</td>
+                      <td>{PAID_BY.find(p => p.mode === b.paymentMode)?.label || paymentText(b)}</td>
                       <td className="text-sm text-muted">{new Date(b.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</td>
                     </tr>
                   ))}

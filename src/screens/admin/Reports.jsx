@@ -8,6 +8,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 const PAYMENT_COLORS = { CASH: '#38a169', UPI: '#3182ce', CARD: '#805ad5' };
 import { useAuth } from '../../context/AuthContext';
 import { CircleCheckIcon, ClipboardListIcon, IndianRupeeIcon, TrophyIcon } from 'lucide-react';
+import { paidBy, paymentText } from '@/lib/payments';
 import { tableLabel } from '@/lib/tables';
 import { businessDateString } from '@/lib/business-day';
 import Loader from '../../components/shared/Loader';
@@ -52,7 +53,7 @@ export default function Reports() {
   const payments = daily ? ['cash', 'upi', 'card'].map(mode => ({
     name: mode.toUpperCase(),
     value: Number(daily.paymentBreakdown?.[mode] || 0),
-    bills: (daily.bills || []).filter(b => b.paymentMode === mode).length,
+    bills: paidBy(daily.bills || [], mode).bills,
   })) : [];
   const pieData = payments.filter(p => p.value > 0);
 
@@ -179,7 +180,7 @@ export default function Reports() {
                               <td>#{b.orderNumber}</td>
                               <td>{tableLabel(b.tableNumber)}</td>
                               <td><strong style={{ color: '#FF6B35' }}>₹{b.totalAmount}</strong></td>
-                              <td><span className="badge badge-green" style={{ textTransform: 'uppercase' }}>{b.paymentMode}</span></td>
+                              <td><span className="badge badge-green" style={{ textTransform: b.paymentMode === 'both' ? 'none' : 'uppercase' }}>{b.paymentMode === 'both' ? paymentText(b) : b.paymentMode}</span></td>
                               <td className="text-sm text-muted">{new Date(b.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</td>
                             </tr>
                           ))}

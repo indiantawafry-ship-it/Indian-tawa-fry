@@ -4,6 +4,7 @@ import { BILL_SELECT } from '@/server/data';
 import { env } from '@/server/env';
 import { json, route } from '@/server/http';
 import { billDoc } from '@/server/mappers';
+import { paidBy } from '@/lib/payments';
 import { businessDayRange, businessToday, parseDateParam } from '@/server/time';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -23,6 +24,7 @@ export const GET = route(async (req) => {
   ]);
 
   const n = (v: unknown) => Number(v || 0);
+  const docs = bills.map(billDoc);
   return json({
     date: start.toISOString(),
     totalRevenue: n(summary.totalRevenue),
@@ -32,10 +34,10 @@ export const GET = route(async (req) => {
     completedOrders: n(summary.completedOrders),
     topItems: (summary.topItems || []).map((t: any) => ({ name: t.name, quantity: n(t.quantity), revenue: n(t.revenue) })),
     paymentBreakdown: {
-      cash: n(summary.paymentBreakdown?.cash),
-      upi: n(summary.paymentBreakdown?.upi),
-      card: n(summary.paymentBreakdown?.card),
+      cash: paidBy(docs, 'cash').amount,
+      upi: paidBy(docs, 'upi').amount,
+      card: paidBy(docs, 'card').amount,
     },
-    bills: bills.map(billDoc),
+    bills: docs,
   });
 });

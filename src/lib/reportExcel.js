@@ -1,5 +1,6 @@
 'use client';
 
+import { paidBy } from '@/lib/payments';
 import { tableLabel } from '@/lib/tables';
 import { POWERED_BY } from '@/lib/brand';
 // Excel (.xlsx) downloads for the Reports page. ExcelJS is loaded only when a report
@@ -127,8 +128,8 @@ export async function downloadDailyReport(daily, date, restaurant) {
     ['Average Bill Value', bills.length ? (daily.totalRevenue || 0) / bills.length : 0, true],
     ['Top Selling Item', items[0]?.name || '-'],
     ...PAY_MODES.map(([mode, label]) => {
-      const list = bills.filter(b => b.paymentMode === mode);
-      return [`Paid by ${label} (${list.length} bill${list.length === 1 ? '' : 's'})`, list.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0), true];
+      const paid = paidBy(bills, mode);
+      return [`Paid by ${label} (${paid.bills} bill${paid.bills === 1 ? '' : 's'})`, paid.amount, true];
     }),
   ];
   rows.forEach(([label, value, money]) => {
@@ -139,6 +140,7 @@ export async function downloadDailyReport(daily, date, restaurant) {
 
   // Bill-wise
   const showGst = bills.some(b => (Number(b.gstAmount) || 0) > 0);
+  const anySplit = bills.some(b => b.paymentMode === 'both'); // then two columns say how much was cash and UPI
   const billCols = [
     { key: 'billNo', header: 'Bill No', width: 9 },
     { key: 'time', header: 'Time', width: 11 },
@@ -149,7 +151,8 @@ export async function downloadDailyReport(daily, date, restaurant) {
     { key: 'discount', header: 'Discount', width: 12, money: true },
     ...(showGst ? [{ key: 'gst', header: 'GST', width: 11, money: true }] : []),
     { key: 'total', header: 'Net Amount', width: 14, money: true },
-    { key: 'payment', header: 'Payment', width: 10 },
+    { key: 'payment', header: 'Payment', width: anySplit ? 14 : 10 },
+    ...(anySplit ? [{ key: 'cash', header: 'Cash', width: 13, money: true }, { key: 'upi', header: 'UPI', width: 13, money: true }] : []),
   ];
   const bws = wb.addWorksheet('Bill-wise');
   header(bws, restaurant, `Bill-wise Sales — ${dateLabel}`, billCols);
@@ -163,12 +166,15 @@ export async function downloadDailyReport(daily, date, restaurant) {
     discount: Number(b.discountAmount) || 0,
     gst: Number(b.gstAmount) || 0,
     total: Number(b.totalAmount) || 0,
-    payment: String(b.paymentMode || '').toUpperCase(),
+    payment: b.paymentMode === 'both' ? 'CASH + UPI' : String(b.paymentMode || '').toUpperCase(),
+    cash: paidBy([b], 'cash').amount,
+    upi: paidBy([b], 'upi').amount,
   })));
   totalRow(bws, billCols, {
     billNo: 'TOTAL',
     qty: bills.reduce((s, b) => s + (b.items || []).reduce((x, i) => x + (Number(i.quantity) || 0), 0), 0),
     subtotal, discount: daily.totalDiscount || 0, gst: daily.totalGst || 0, total: daily.totalRevenue || 0,
+    cash: paidBy(bills, 'cash').amount, upi: paidBy(bills, 'upi').amount,
   });
 
   // Item-wise

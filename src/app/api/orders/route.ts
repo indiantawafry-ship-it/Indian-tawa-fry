@@ -9,6 +9,7 @@ import { toPositiveInt } from '@/server/validate';
 import { lockedStub, openingTable } from '@/server/order-lock';
 import { clearBillRequest } from '@/server/bill-request';
 import { canOpenOrder } from '@/lib/my-order';
+import { paymentOf } from '@/lib/payments';
 import { tableLabel } from '@/lib/tables';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -45,14 +46,14 @@ export const GET = route(async (req) => {
   // Attach the bill of each billed order (Bill No + how it was paid) for the Orders screen
   const billed = orders.filter(o => o.status === 'completed').map(o => o._id);
   const bills = billed.length
-    ? must(await db().from('bills').select('id, order_id, bill_number, daily_bill_number, payment_mode, total_amount')
+    ? must(await db().from('bills').select('*')
         .eq('restaurant_id', ctx.restaurantId).in('order_id', billed)) as any[]
     : [];
   const byOrder = new Map(bills.map(b => [b.order_id, b]));
   return json([...others, ...orders.map(o => {
     const b = byOrder.get(o._id);
     return b
-      ? { ...o, bill: { _id: b.id, billNumber: b.bill_number, dailyBillNumber: b.daily_bill_number ?? null, paymentMode: b.payment_mode, totalAmount: Number(b.total_amount) } }
+      ? { ...o, bill: { _id: b.id, billNumber: b.bill_number, dailyBillNumber: b.daily_bill_number ?? null, ...paymentOf(b.total_amount, b.payment_mode, b.split_upi), totalAmount: Number(b.total_amount) } }
       : o;
   })]);
 });

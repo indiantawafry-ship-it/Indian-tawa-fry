@@ -14,6 +14,7 @@ import { printReceipt, receiptBillNo } from '../../components/billing/receipt';
 import { DEFAULT_BILL_COPIES, getBillCopies, setBillCopies } from '../../components/billing/bill-copies';
 import { ReceiptIcon } from 'lucide-react';
 import TableSectionSelect from '../../components/shared/TableSectionSelect';
+import { paymentText } from '@/lib/payments';
 import { sectionOfBill, tableLabel } from '@/lib/tables';
 
 const actionBtn = {
@@ -227,7 +228,7 @@ export default function Billing() {
                     <td><strong style={{ color: '#FF6B35' }}>₹{b.totalAmount}</strong></td>
                     <td>
                       <span className={`badge ${b.paymentMode === 'cash' ? 'badge-green' : b.paymentMode === 'upi' ? 'badge-blue' : 'badge-purple'}`}>
-                        {b.paymentMode}
+                        {b.paymentMode === 'both' ? paymentText(b) : b.paymentMode}
                       </span>
                     </td>
                     <td className="text-sm text-muted">

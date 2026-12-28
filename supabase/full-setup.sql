@@ -2560,3 +2560,10 @@ notify pgrst, 'reload schema';
 
 -- Check: should show edit_bill2
 select proname from pg_proc where proname = 'edit_bill2';
+
+-- SRMS — one bill paid partly by UPI and partly in cash. Safe to run more than once.
+-- split_upi is the UPI part; the rest of the bill's total was cash. Empty = paid one way.
+
+alter table public.bills add column if not exists split_upi numeric(12,2) check (split_upi > 0);
+
+notify pgrst, 'reload schema';
