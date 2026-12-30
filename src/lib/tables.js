@@ -38,6 +38,14 @@ export function tableLabel(n) {
 // "Table LT.1 Guest": that is not a name, so '' is returned.
 export const typedGuestName = (name) => (/^Table \S+ Guest$/.test(name || '') ? '' : String(name || '').trim());
 
+// The name printed on the bill. '' (no line on the bill) when nobody typed one: the names the POS
+// fills in itself are not a customer's name.
+export const billCustomerName = (name) => (/^(Takeaway Customer|Parcel( Customer| \S+)?|Offline( bill)?( · .*)?)$/i.test(String(name || '').trim())
+  ? '' : typedGuestName(name));
+
+// A bill made offline keeps its table only in this name (see tableOfBill), so it is never replaced
+export const isOfflineName = (name) => /^Offline( bill)? · /.test(name || '');
+
 // What the manager / admin reads when a captain taps "Send for Bill"
 export const billRequestText = (order, sender) => [
   [order.tableNumber, ...(order.joinedTables || [])].map(tableLabel).join(' + '),

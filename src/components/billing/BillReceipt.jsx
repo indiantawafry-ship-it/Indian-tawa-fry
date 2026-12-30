@@ -3,7 +3,7 @@
 import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { discountLabel, groupBillItems, printReceipt, receiptBillNo, receiptDate } from './receipt';
-import { tableLabel } from '@/lib/tables';
+import { billCustomerName, tableLabel } from '@/lib/tables';
 import { BILL_CREDIT, BILL_TITLE } from '@/lib/brand';
 
 const money = (n) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
@@ -44,6 +44,7 @@ export function BillPaper({ bill, children }) {
         <span>{isTakeaway ? `Parcel : ${bill.takeawayToken || `#${bill.orderNumber}`}` : `Table No : ${[bill.tableNumber, ...(bill.joinedTables || [])].map(tableLabel).join(' + ')}`}</span>
         <span>Time : {new Date(bill.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
       </div>
+      {billCustomerName(bill.customerName) && <div style={{ ...mono, fontWeight: 700, overflowWrap: 'anywhere' }}>Name : {billCustomerName(bill.customerName)}</div>}
       <div style={double} />
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
         <thead>

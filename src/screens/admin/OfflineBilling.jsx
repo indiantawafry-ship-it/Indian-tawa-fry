@@ -129,7 +129,7 @@ export default function OfflineBilling() {
     });
     setCart(lines);
     setPlace(o.tableNumber && o.orderType !== 'takeaway' ? String(o.tableNumber) : '');
-    setLinked({ _id: o._id, orderNumber: o.orderNumber, place: placeOf(o), items: lines.map(l => ({ ...l })) });
+    setLinked({ _id: o._id, orderNumber: o.orderNumber, customerName: o.customerName || '', place: placeOf(o), items: lines.map(l => ({ ...l })) });
     toast.success(`${placeOf(o)} order #${o.orderNumber} added. Add any dishes served offline, then Save & Print.`, { duration: 5000 });
   };
   // Unlink: the order's dishes, table and discount leave the bill with it, so they can never end up on
@@ -153,6 +153,7 @@ export default function OfflineBilling() {
     orderType: b.tableNumber ? 'dine_in' : 'takeaway',
     tableNumber: b.tableNumber,
     takeawayToken: 'Counter',
+    customerName: b.customerName || '',
     items: b.items,
     subtotal: b.subtotal,
     discountAmount: b.discountAmount || 0,
@@ -186,6 +187,7 @@ export default function OfflineBilling() {
         linkedOrderId: linked?._id || null,
         linkedOrderNumber: linked?.orderNumber || null,
         linkedItems: linked?.items || null,
+        customerName: linked?.customerName || '', // the name written online, printed on the bill
         force: false,
         tableNumber,
         // no payment choice on offline bills: saved as cash (the server needs a payment mode)
@@ -216,7 +218,7 @@ export default function OfflineBilling() {
     setEditing(b);
     setCart(b.items.map(i => ({ menuItemId: i.menuItemId, name: i.name, price: Number(i.price), quantity: i.quantity })));
     setPlace(b.tableNumber ? String(b.tableNumber) : '');
-    setLinked(b.linkedOrderId ? { _id: b.linkedOrderId, orderNumber: b.linkedOrderNumber, place: b.place, items: b.linkedItems || [] } : null);
+    setLinked(b.linkedOrderId ? { _id: b.linkedOrderId, orderNumber: b.linkedOrderNumber, customerName: b.customerName || '', place: b.place, items: b.linkedItems || [] } : null);
     setNoGst(Boolean(b.noGst));
     setDiscount(b.discount ? { type: b.discount.type, value: String(b.discount.value), reason: b.discount.reason || '' } : { type: 'percent', value: '', reason: '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });

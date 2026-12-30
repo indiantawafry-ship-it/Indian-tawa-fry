@@ -1,4 +1,4 @@
-import { tableLabel } from '@/lib/tables';
+import { billCustomerName, tableLabel } from '@/lib/tables';
 import { getBillCopies } from './bill-copies';
 import { BILL_CREDIT, BILL_TITLE } from '@/lib/brand';
 // Bill maths and receipt printing shared by the admin and waiter billing screens.
@@ -92,6 +92,7 @@ export function printReceipt(bill, restaurant = {}, win = null, copies = getBill
       .dash { border-top: 1px dashed #000; margin: 8px 0; }
       .double { border-top: 3px double #000; margin: 6px 0; }
       .meta { display: flex; justify-content: space-between; font-size: 12.5px; line-height: 1.6; }
+      .cust { font-size: 13px; font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; }
       table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
       th { font-weight: 600; text-align: right; padding: 2px 0; }
       th:first-child, td:first-child { text-align: left; }
@@ -135,6 +136,7 @@ function receiptBody(bill, restaurant, e, hasGst, half, halfRate, placeLabel, pl
     <div class="dash"></div>
     <div class="meta"><span>Bill No : ${e(receiptBillNo(bill))}</span><span>Date : ${e(receiptDate(bill.createdAt))}</span></div>
     <div class="meta"><span>${e(placeLabel)} : ${e(placeValue)}</span><span>Time : ${e(formatTime(bill.createdAt))}</span></div>
+    ${billCustomerName(bill.customerName) ? `<div class="cust">Name : ${e(billCustomerName(bill.customerName))}</div>` : ''}
     <div class="double"></div>
     <table>
       <thead><tr><th>DESCRIPTION</th><th class="qty">QTY</th><th class="rate">RATE</th><th class="amt">AMOUNT</th></tr></thead>
@@ -180,6 +182,7 @@ export function receiptText(bill, restaurant = {}) {
     dash,
     pair(`Bill No : ${receiptBillNo(bill)}`, `Date : ${receiptDate(bill.createdAt)}`),
     pair(`${placeLabel} : ${placeValue}`, `Time : ${formatTime(bill.createdAt)}`),
+    ...(billCustomerName(bill.customerName) ? [`Name : ${billCustomerName(bill.customerName)}`] : []),
     line,
     col('DESCRIPTION', 'QTY', 'RATE', 'AMOUNT'),
     line,

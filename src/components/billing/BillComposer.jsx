@@ -7,6 +7,8 @@ import { useAuth } from '../../context/AuthContext';
 import { billDiscount, computeTotals, printReceipt, receiptBillNo } from './receipt';
 import { BillPaper } from './BillReceipt';
 import DiscountBox from './DiscountBox';
+import CustomerNameBox from './CustomerNameBox';
+import { billCustomerName } from '@/lib/tables';
 
 /**
  * Right-hand billing panel: an optional discount (% or ₹, e.g. for a friend), the bill exactly
@@ -21,6 +23,9 @@ export default function BillComposer({ order, onBilled }) {
   const settingsGst = restaurant?.gstRate ?? 5;
   const gstRate = noGst ? 0 : settingsGst;
   const [generating, setGenerating] = useState(false);
+  // Filled in with the name the captain wrote, until the manager types here
+  const [typedName, setTypedName] = useState(null);
+  const customerName = typedName ?? billCustomerName(order.customerName);
   const [discType, setDiscType] = useState('none'); // 'none' | 'percent' | 'amount'
   const [discValue, setDiscValue] = useState('');
   const [discReason, setDiscReason] = useState('');
@@ -57,7 +62,7 @@ export default function BillComposer({ order, onBilled }) {
     const printWindow = window.open('', '_blank', 'width=420,height=750');
     printWindow?.document.write('<p style="font-family:Arial;padding:20px">Preparing bill…</p>');
     try {
-      const res = await axios.post('/api/bills', { orderId: order._id, paymentMode: order.paymentPreference || 'cash', discount, noGst });
+      const res = await axios.post('/api/bills', { orderId: order._id, paymentMode: order.paymentPreference || 'cash', discount, noGst, ...(typedName === null ? {} : { customerName: typedName.trim() }) });
       const bill = res.data;
       toast.success(`Bill No ${receiptBillNo(bill)} generated`);
       printReceipt(bill, restaurant, printWindow);
@@ -78,6 +83,7 @@ export default function BillComposer({ order, onBilled }) {
     tableNumber: order.tableNumber,
     joinedTables: order.joinedTables || [],
     takeawayToken: order.takeawayToken,
+    customerName,
     createdAt: new Date().toISOString(),
     items: order.items.map(i => ({ name: i.name, quantity: i.quantity, price: i.price, total: i.price * i.quantity })),
     subtotal: totals.subtotal,
@@ -100,6 +106,7 @@ export default function BillComposer({ order, onBilled }) {
 
       {/* The button sits above the bill, so the cashier does not have to scroll down to it */}
       <div className="card" style={{ marginBottom: 16, padding: 14 }}>
+        <div style={{ marginBottom: 12 }}><CustomerNameBox value={customerName} onChange={setTypedName} /></div>
         <button className="btn btn-success w-full btn-lg" onClick={generate} disabled={generating}>
           {generating ? 'Generating…' : `Generate & Print Bill — ₹${totals.totalAmount}`}
         </button>

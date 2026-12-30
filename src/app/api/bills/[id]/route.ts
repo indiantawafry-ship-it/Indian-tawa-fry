@@ -6,6 +6,8 @@ import { broadcast, staffMessage } from '@/server/realtime';
 import { billDiscount, computeTotals } from '@/lib/billing-math';
 import { billedPrice, billLines, lineKey } from '@/lib/bill-lines';
 import { normaliseDiscount } from '@/server/billing';
+import { storedCustomerName } from '@/server/customer-name';
+import { isOfflineName } from '@/lib/tables';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export const GET = route(async (_req, { id }) => {
@@ -19,6 +21,7 @@ export const GET = route(async (_req, { id }) => {
 
 // Bill History → "Edit & Print" (admin / manager): change the dishes of a generated bill.
 //   PUT { items: [{ name, quantity, price? , menuItemId? }], expectedUpdatedAt }
+//   optional: customerName (the name printed on the bill)
 //   optional: discount { type: 'percent' | 'amount', value, reason } (null = no discount), noGst
 // The SAME bill is updated (same Bill No, same order): no new bill. A dish already on the bill
 // keeps its billed price (`price` says which line, when a dish is there at two prices); a dish added from the menu gets today's menu price. Without `discount`
@@ -77,7 +80,24 @@ export const PUT = route(async (req, { id }) => {
   const totals = computeTotals(subtotal, gstRate, discount);
   const sameDiscount = JSON.stringify(chosen) === JSON.stringify(oldDiscount) && gstRate === oldGst;
 
-  try {
+  // The customer's name. A bill made offline keeps its table in that field: never replaced.
+  const newName = body.customerName === undefined || isOfflineName(bill.customerName) ? bill.customerName : storedCustomerName(body.customerName, bill);
+  const nameChanged = newName !== bill.customerName;
+  const sameLines = JSON.stringify(items.map(i => [lineKey(i.name, i.price), i.quantity]).sort())
+    === JSON.stringify(onBill.map(i => [lineKey(i.name, i.price), i.quantity]).sort());
+  const saveName = async () => {
+    let q = db().from('bills').update({ customer_name: newName }).eq('id', bill._id).eq('restaurant_id', ctx.restaurantId);
+    // Only the name changes: the bill must still be the one on the screen
+    if (nameOnly && typeof body.expectedUpdatedAt === 'string' && body.expectedUpdatedAt) q = q.eq('updated_at', body.expectedUpdatedAt);
+    const { data, error } = await q.select('id');
+    if (error) throw new ApiError(400, error.message);
+    if (!data?.length) throw new ApiError(409, 'This bill was just changed by someone else. Close it and open it again.');
+    await db().from('orders').update({ customer_name: newName }).eq('id', bill.orderId).eq('restaurant_id', ctx.restaurantId);
+  };
+  // Only the name: the amounts are not touched and the bill is not marked as Edited
+  const nameOnly = nameChanged && sameLines && sameDiscount;
+
+  if (!nameOnly) try {
     const p = {
       bill_id: bill._id,
       restaurant_id: ctx.restaurantId,
@@ -110,6 +130,8 @@ export const PUT = route(async (req, { id }) => {
     if (/edit_bill|PGRST202|Could not find the function/i.test(msg)) throw new ApiError(400, 'Run the Edit Bill SQL in Supabase first.');
     throw err;
   }
+
+  if (nameChanged) await saveName();
 
   const updated = await getBill(bill._id, ctx.restaurantId);
   await broadcast([staffMessage(ctx.restaurantId, 'bill-updated', updated)]);

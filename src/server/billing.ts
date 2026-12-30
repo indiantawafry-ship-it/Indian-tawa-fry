@@ -6,6 +6,7 @@ import { getBill, getOrder, getOrderRow } from './data';
 import { orderDoc } from './mappers';
 import { broadcast, orderMessages, staffMessage } from './realtime';
 import type { RestaurantRow, StaffRow } from './auth';
+import { storedCustomerName } from './customer-name';
 import { env } from './env';
 import { businessToday } from './time';
 
@@ -43,13 +44,15 @@ const sqlError = (err: unknown) => {
  * discount: { type: 'percent' | 'amount', value, reason } from the cashier, null for none.
  * When it is not sent at all, today's discount from Settings (if any) is applied.
  */
-export async function billOrder({ orderId, restaurant, paymentMode, discount, noGst = false, user }: {
+export async function billOrder({ orderId, restaurant, paymentMode, discount, noGst = false, customerName, user }: {
   orderId: string;
   restaurant: RestaurantRow;
   paymentMode: unknown;
   discount?: { type?: unknown; value?: unknown; reason?: unknown } | null;
   // "No GST (family visit)": this bill is made with GST 0 %
   noGst?: boolean;
+  // The name typed on the Billing page; not sent = the order's own name
+  customerName?: unknown;
   user: StaffRow;
 }) {
   const mode = String(paymentMode || '').toLowerCase();
@@ -103,6 +106,12 @@ export async function billOrder({ orderId, restaurant, paymentMode, discount, no
   const extra: Record<string, unknown> = {};
   if (chosen && totals.discountAmount > 0) Object.assign(extra, { discount_type: chosen.type, discount_value: chosen.value, discount_reason: chosen.reason });
   if (joinedTables.length) extra.joined_tables = joinedTables;
+  const name = customerName === undefined ? order.customerName : storedCustomerName(customerName, order);
+  if (name !== order.customerName) {
+    extra.customer_name = name;
+    const { error } = await db().from('orders').update({ customer_name: name }).eq('id', order._id);
+    if (error) console.error('Could not save the customer name on the order:', error.message);
+  }
   if (Object.keys(extra).length) {
     const { error } = await db().from('bills').update(extra).eq('id', result.bill_id);
     if (error) console.error('Could not save the bill details:', error.message);

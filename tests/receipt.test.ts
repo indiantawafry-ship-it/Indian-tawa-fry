@@ -58,4 +58,10 @@ describe('bill layout', () => {
     expect(text).toContain('Parcel : TK-1004');
     expect(text).toContain('Bill No : 5007');
   });
+  test('customer name: its own line under the table; no line when nobody typed a name', () => {
+    expect(receiptText(bill(0, 0, { customerName: 'Faizan Bhai' }), restaurant)).toMatch(/Table No : T5 .*\nName : Faizan Bhai\n=/);
+    for (const customerName of ['', undefined, 'Table LT.2 Guest', 'Table T5 Guest', 'Takeaway Customer', 'Parcel Customer', 'Parcel', 'Offline bill · LT.1', 'Offline · DT.2']) {
+      expect(receiptText(bill(0, 0, { customerName }), restaurant)).not.toContain('Name :');
+    }
+  });
 });

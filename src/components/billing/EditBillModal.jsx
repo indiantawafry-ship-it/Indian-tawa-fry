@@ -6,8 +6,9 @@ import toast from 'react-hot-toast';
 import { XIcon } from 'lucide-react';
 import { billDiscount, computeTotals, printReceipt, receiptBillNo } from './receipt';
 import { billLines, lineKey } from '@/lib/bill-lines';
-import { tableLabel } from '@/lib/tables';
+import { billCustomerName, isOfflineName, tableLabel } from '@/lib/tables';
 import DiscountBox from './DiscountBox';
+import CustomerNameBox from './CustomerNameBox';
 
 /**
  * Bill History → "Edit & Print": change the dishes of a bill that was already generated
@@ -22,6 +23,8 @@ export default function EditBillModal({ bill, restaurant, onClose, onSaved }) {
   const [menu, setMenu] = useState([]);
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
+  const [customerName, setCustomerName] = useState(billCustomerName(bill.customerName));
+  const nameChanged = customerName.trim() !== billCustomerName(bill.customerName);
 
   useEffect(() => {
     axios.get('/api/menu?available=true').then(r => setMenu(r.data || [])).catch(() => toast.error('Could not load the menu'));
@@ -60,7 +63,7 @@ export default function EditBillModal({ bill, restaurant, onClose, onSaved }) {
     || (discount?.value || 0) !== (hadType ? Number(bill.discountValue) : 0)
     || (discount?.reason || '') !== (hadType ? bill.discountReason || '' : '')
     || gstRate !== Number(bill.gstRate);
-  const changed = discountChanged || totals.totalAmount !== Number(bill.totalAmount)
+  const changed = nameChanged || discountChanged || totals.totalAmount !== Number(bill.totalAmount)
     || JSON.stringify(kept.map(l => [l.key, l.quantity])) !== JSON.stringify(billLines(bill.items).map(l => [lineKey(l.name, l.price), l.quantity]));
 
   const matches = useMemo(() => {
@@ -83,6 +86,7 @@ export default function EditBillModal({ bill, restaurant, onClose, onSaved }) {
         items: kept.map(l => ({ name: l.name, price: l.price, quantity: l.quantity, ...(l.menuItemId ? { menuItemId: l.menuItemId } : {}) })),
         discount,
         noGst,
+        ...(nameChanged ? { customerName: customerName.trim() } : {}),
       });
       toast.success(`Bill No ${receiptBillNo(res.data)} updated`);
       printReceipt(res.data, restaurant, win);
@@ -146,6 +150,10 @@ export default function EditBillModal({ bill, restaurant, onClose, onSaved }) {
               </div>
             )}
           </div>
+
+          {!isOfflineName(bill.customerName) && (
+            <div style={{ marginBottom: 14 }}><CustomerNameBox value={customerName} onChange={setCustomerName} /></div>
+          )}
 
           <div style={{ border: '1px solid #EDF2F7', borderRadius: 10, padding: 12, marginBottom: 12 }}>
             <DiscountBox type={discType} value={discValue} reason={discReason} noGst={noGst} settingsGst={settingsGst}
