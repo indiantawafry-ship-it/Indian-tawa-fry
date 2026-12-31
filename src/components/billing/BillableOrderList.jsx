@@ -12,6 +12,7 @@ export const sortForBilling = (orders) => [...orders].sort((a, b) => {
   return new Date(b.createdAt) - new Date(a.createdAt);
 });
 
+// A table's row: order, table, customer's name and [the captain who took the order]
 export default function BillableOrderList({ orders, selectedId, onSelect, loading = false }) {
   if (loading) return <div className="card"><Loader compact label="Loading orders…" /></div>;
   if (orders.length === 0) {
@@ -40,7 +41,7 @@ export default function BillableOrderList({ orders, selectedId, onSelect, loadin
               <strong>
                 {isTakeaway
                   ? `Parcel ${o.takeawayToken ? `(${o.takeawayToken})` : `#${o.orderNumber}`}${o.customerName ? ` • ${o.customerName}` : ''}`
-                  : `Order #${o.orderNumber} — Table ${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + ')}${typedGuestName(o.customerName) ? ` • ${typedGuestName(o.customerName)}` : ''}`}
+                  : `Order #${o.orderNumber} — Table ${[o.tableNumber, ...(o.joinedTables || [])].map(tableLabel).join(' + ')}${typedGuestName(o.customerName) ? ` • ${typedGuestName(o.customerName)}` : ''}${o.waiterName ? ` [${o.waiterName}]` : ''}`}
               </strong>
               <span className="badge badge-orange">₹{o.totalAmount}</span>
             </div>
